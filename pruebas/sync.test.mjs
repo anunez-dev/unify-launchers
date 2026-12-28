@@ -17,6 +17,7 @@ function fakeSteam() {
 		async setArt(id, g, images) { apps.get(id).art++; apps.get(id).images = images; return !s.artFails; },
 		key: false, level: 2, asked: [], hasArtKey: async () => s.key,
 		async findArt(games) { s.asked.push(games.length); if (s.findFails) throw new Error('red'); return Object.fromEntries(games.map((g) => [g.key, { level: s.level, images: { hero: [`${g.key}.jpg`] } }])); },
+		gathered: [], async gather(create) { if (s.gatherFails) throw new Error('nube'); s.gathered.push([create, apps.size]); },
 		async collect(name, ids) { (s.collections[name] ??= []).push(...ids); } };
 	s.save = async (state) => { s.saved = structuredClone(state); };
 	s.sync = (games, state, add = true, more) => sync(library(games, more), state, s, s.save, { add });
@@ -146,4 +147,8 @@ test('repetidos: sin la lista de Steam no se toca nada', async () => {
 	const s = fakeSteam(), state = {}; await run(s, state, both([1], [2])); const before = structuredClone(state); s.ownedFails = true;
 	await assert.rejects(run(s, state, both([1, 3], [1, 2]))); assert.deepEqual(state, before);
 	assert.equal((await run(s, state, both([1], [2]), false)).problems.length, 0);
+});
+test('las colecciones generales se completan tras añadir, y solo Actualizar las crea', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state); await s.sync([game(1), game(2)], state, false); assert.deepEqual(s.gathered, [[true, 3], [false, 3]]);
+	s.gatherFails = true; const r = await s.sync([game(1), game(2), game(3)], state); assert.match(r.problems[0], /nube/); assert.equal(r.added, 1); assert.equal(state['ubisoft:3'].art, 2);
 });

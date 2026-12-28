@@ -171,7 +171,7 @@ const Content = () => {
 					</Field>
 				);
 			})}
-			<Field label="Añadir a la biblioteca" description="Los juegos borrados a mano no vuelven a añadirse. De los repetidos queda uno: el de Steam, o si no, el de su propio launcher.">
+			<Field label="Añadir a la biblioteca" description="También mantiene las colecciones STEAM y TODOS LOS JUEGOS. Los juegos borrados a mano no vuelven a añadirse. De los repetidos queda uno: el de Steam, o si no, el de su propio launcher.">
 				<DialogButton disabled={working} onClick={update}>
 					{working ? 'Trabajando…' : 'Actualizar'}
 				</DialogButton>

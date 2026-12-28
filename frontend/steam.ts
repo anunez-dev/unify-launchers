@@ -5,7 +5,9 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 // The parts of Steam that Millennium does not describe.
 const internals = window as any;
 const CAPSULE = 0, HERO = 1, LOGO = 2, HEADER = 3;
-const GAME = 1;
+const GAME = 1, DEMO = 8, SHORTCUT = 1073741824;
+// "TODOS" alone cannot be: Steam in Spanish keeps that name for itself, in capitals or not.
+const STEAM_GAMES = 'STEAM', ALL_GAMES = 'TODOS LOS JUEGOS';
 
 const overview = (appid: number) => internals.appStore?.GetAppOverviewByAppID(appid) ?? null;
 
@@ -118,6 +120,19 @@ export const steam: Steam = {
 			await existing.Save?.();
 		} else {
 			await store.NewUnsavedCollection(name, undefined, apps).Save();
+		}
+	},
+
+	async gather(create) {
+		const store = internals.collectionStore;
+		// What the user hides stays out.
+		const games = internals.appStore.allApps.filter((app: any) => [GAME, DEMO, SHORTCUT].includes(app.app_type) && !store.BIsHidden(app.appid));
+		for (const [name, apps] of [[STEAM_GAMES, games.filter((app: any) => app.app_type !== SHORTCUT)], [ALL_GAMES, games]] as const) {
+			const existing = store.GetUserCollectionsByName(name)[0];
+			if (!existing && !create) continue;
+			// Saving goes to the Steam cloud, so only when something is missing.
+			const missing = apps.filter((app: any) => !existing?.apps.has(app.appid)).map((app: any) => app.appid);
+			if (missing.length) await steam.collect(name, missing);
 		}
 	},
 };

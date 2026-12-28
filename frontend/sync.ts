@@ -64,6 +64,8 @@ export interface Steam {
 	setArt(appid: number, game: Game, images?: Pictures): Promise<boolean>;
 	/** Puts the games in the collection with that name, without touching what it already has. */
 	collect(name: string, appids: number[]): Promise<void>;
+	/** Puts what is missing in the collections of Steam's games and of all games. They are only created when asked to. */
+	gather(create: boolean): Promise<void>;
 }
 
 export interface Result {
@@ -175,6 +177,10 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			});
 		}
 	}
+
+	await steam.gather(options.add).catch((error) => {
+		result.problems.push(`Colecciones: ${error instanceof Error ? error.message : error}`);
+	});
 
 	// Pictures at the end and several at once: with hundreds of games they take minutes.
 	let done = 0;
