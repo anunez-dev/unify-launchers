@@ -45,6 +45,12 @@ export interface Result {
 	problems: string[];
 }
 
+/** Millennium parses by itself any text from the backend that looks like JSON; other versions may hand over the text. */
+export function decode<T>(value: unknown, empty: T): T {
+	if (typeof value === 'string') return value ? JSON.parse(value) : empty;
+	return (value ?? empty) as T;
+}
+
 type Save = (state: State) => Promise<void>;
 
 /** All our shortcuts gone at once is a library that is still loading, not a person deleting them one by one. */
@@ -74,17 +80,18 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			if (!entry) {
 				if (!options.add) continue;
 				options.onProgress?.(`${library.name}: ${index + 1} de ${games.length}`);
+				let appid: number;
 				try {
-					const appid = await steam.add(game);
-					// Saved one by one: an interruption must not leave shortcuts that nobody remembers.
-					entry = state[game.key] = { appid, options: game.options, title: game.title };
-					await save(state);
-					fresh.push(appid);
-					result.added++;
+					appid = await steam.add(game);
 				} catch (error) {
 					result.problems.push(`${game.title}: ${error instanceof Error ? error.message : error}`);
 					continue;
 				}
+				entry = state[game.key] = { appid, options: game.options, title: game.title };
+				fresh.push(appid);
+				result.added++;
+				// One by one, and a failure ends everything: there must not be shortcuts that nobody remembers.
+				await save(state);
 			}
 			if (!entry.appid) continue;
 			if (entry.options !== game.options) {

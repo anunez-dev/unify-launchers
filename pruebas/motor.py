@@ -94,4 +94,5 @@ if __name__ == '__main__':
             print({k: v for k, v in l.items() if k != 'games'}, len(l.get('games') or []))
             for g in l.get('games') or []: print(' ', g['key'], g['title'], g['installed'], g['options'], sorted(g['images']))
         print('guardar', e.lua('save_state', '{"a":"ñ"}'), 'leer', e.lua('load_state'), e.logs)
+        e.config['state'] = {'a': {'appid': 4294967295}}; print('tabla', e.lua('load_state'))
     finally: e.close()

@@ -29,6 +29,8 @@ end
 ---@return string
 function load_state()
     local state = millennium.config.get("state")
+    -- Millennium may have turned the text into a table.
+    if type(state) == "table" then return json.encode(state) end
     return type(state) == "string" and state or ""
 end
 
@@ -40,7 +42,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.1.0")
+    logger:info("Bibliotecas 0.1.1")
     millennium.ready()
 end
 

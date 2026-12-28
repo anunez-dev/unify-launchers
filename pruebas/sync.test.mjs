@@ -1,7 +1,7 @@
 // node --test pruebas/sync.test.mjs      The library logic with a made-up Steam.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sync, removeAll } from '../frontend/sync.ts';
+import { decode, sync, removeAll } from '../frontend/sync.ts';
 
 const game = (n, installed = false) => ({ key: `ubisoft:${n}`, title: `Juego ${n}`, installed, exe: '"u.exe"', folder: '"c"', options: `uplay://${installed ? 'launch' : 'install'}/${n}`, images: {} });
 const library = (games, more = {}) => [{ id: 'ubisoft', name: 'Ubisoft', available: true, games, ...more }];
@@ -66,6 +66,15 @@ test('si se interrumpe, cada acceso creado queda anotado', async () => {
 	const save = async (state) => { await s.save(state); if (++saves === 3) throw new Error('corte'); };
 	await sync(library([game(1), game(2), game(3)]), {}, s, save, { add: true }).catch(() => {});
 	assert.deepEqual(Object.values(s.saved).map((e) => e.appid).filter((id) => s.apps.has(id)).length, s.apps.size - 1);
+});
+test('acepta los datos ya interpretados por Millennium y también en texto', () => {
+	const list = library([game(1)]);
+	assert.deepEqual(decode(list, []), list); assert.deepEqual(decode(JSON.stringify(list), []), list);
+	assert.deepEqual(decode('', {}), {}); assert.deepEqual(decode(null, {}), {});
+});
+test('si no se puede guardar, se detiene en el primer juego', async () => {
+	const s = fakeSteam(), games = [game(1), game(2), game(3)];
+	await assert.rejects(sync(library(games), {}, s, async () => { throw new Error('disco'); }, { add: true }), /disco/); assert.equal(s.apps.size, 2);
 });
 test('Quitar respeta los accesos del usuario', async () => {
 	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state);
