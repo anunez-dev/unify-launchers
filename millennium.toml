@@ -1,0 +1,16 @@
+[plugin]
+id = "local.bibliotecas"
+name = "Bibliotecas"
+version = "0.1.0"
+author = "anune"
+description = "Lista en Steam los juegos de otros launchers, instalados o no."
+
+[backend]
+entry = "backend/main.lua"
+sources = ["backend/**/*.lua"]
+
+[frontend]
+entry = "frontend/index.tsx"
+
+[compiler]
+output_path = "bibliotecas.star"

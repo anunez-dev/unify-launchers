@@ -1,0 +1,74 @@
+// node --test pruebas/sync.test.mjs      The library logic with a made-up Steam.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sync, removeAll } from '../frontend/sync.ts';
+
+const game = (n, installed = false) => ({ key: `ubisoft:${n}`, title: `Juego ${n}`, installed, exe: '"u.exe"', folder: '"c"', options: `uplay://${installed ? 'launch' : 'install'}/${n}`, images: {} });
+const library = (games, more = {}) => [{ id: 'ubisoft', name: 'Ubisoft', available: true, games, ...more }];
+
+function fakeSteam() {
+	const apps = new Map([[1, { title: 'Acceso del usuario', options: '' }]]);
+	const s = { apps, collections: { Ubisoft: [1] }, saved: null, next: 100, artFails: false, addFails: null,
+		exists: (id) => apps.has(id),
+		async add(g) { if (s.addFails === g.key) throw new Error('fallo'); apps.set(++s.next, { title: g.title, options: g.options, art: 0 }); return s.next; },
+		async remove(id) { apps.delete(id); },
+		async setOptions(id, options) { apps.get(id).options = options; },
+		async setArt(id) { apps.get(id).art++; return !s.artFails; },
+		async collect(name, ids) { (s.collections[name] ??= []).push(...ids); } };
+	s.save = async (state) => { s.saved = structuredClone(state); };
+	s.sync = (games, state, add = true, more) => sync(library(games, more), state, s, s.save, { add });
+	return s;
+}
+
+test('añade todos, instalados o no, y no repite', async () => {
+	const s = fakeSteam(), state = {}, games = [game(1), game(2, true), game(3)];
+	assert.equal((await s.sync(games, state)).added, 3);
+	assert.equal((await s.sync(games, state)).added, 0);
+	assert.equal(s.apps.size, 4); assert.deepEqual(s.collections.Ubisoft, [1, 101, 102, 103]);
+	assert.deepEqual([...s.apps.values()].slice(1).map((a) => a.art), [1, 1, 1]);
+});
+test('tras reiniciar Steam recuerda los accesos guardados', async () => {
+	const s = fakeSteam(); await s.sync([game(1), game(2)], {});
+	assert.equal((await s.sync([game(1), game(2)], s.saved)).added, 0);
+});
+test('al instalar un juego, Instalar pasa a Jugar', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state);
+	const r = await s.sync([game(1, true), game(2)], state, false);
+	assert.equal(r.updated, 1); assert.equal(s.apps.get(101).options, 'uplay://launch/1'); assert.equal(s.saved['ubisoft:1'].options, 'uplay://launch/1');
+});
+test('lo que borra el usuario no vuelve', async () => {
+	const s = fakeSteam(), state = {}, games = [game(1), game(2), game(3)]; await s.sync(games, state); s.apps.delete(102);
+	assert.equal((await s.sync(games, state)).deleted, 1); assert.equal((await s.sync(games, state)).added, 0); assert.equal(s.apps.has(102), false);
+});
+test('con la biblioteca de Steam sin cargar no hace nada', async () => {
+	const s = fakeSteam(), state = {}, games = [game(1), game(2), game(3)]; await s.sync(games, state);
+	const before = structuredClone(state); s.apps.clear(); const r = await s.sync(games, state);
+	assert.equal(r.added, 0); assert.equal(r.problems.length, 1); assert.deepEqual(state, before);
+});
+test('la comprobación automática no añade juegos', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1)], state); assert.equal((await s.sync([game(1), game(2)], state, false)).added, 0);
+});
+test('un fallo no detiene a los demás y se reintenta', async () => {
+	const s = fakeSteam(), state = {}, games = [game(1), game(2), game(3)]; s.addFails = 'ubisoft:2';
+	const r = await s.sync(games, state); assert.equal(r.added, 2); assert.match(r.problems[0], /Juego 2/);
+	s.addFails = null; assert.equal((await s.sync(games, state)).added, 1);
+});
+test('una lista que no se pudo leer no quita nada', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state);
+	const r = await s.sync(undefined, state, true, { problem: 'clave no disponible' }); assert.deepEqual(r.problems, ['clave no disponible']); assert.equal(s.apps.size, 3);
+});
+test('las carátulas que fallan se reintentan', async () => {
+	const s = fakeSteam(), state = {}; s.artFails = true; await s.sync([game(1)], state); s.artFails = false; await s.sync([game(1)], state); await s.sync([game(1)], state);
+	assert.equal(s.apps.get(101).art, 2);
+});
+test('si se interrumpe, cada acceso creado queda anotado', async () => {
+	const s = fakeSteam(); let saves = 0;
+	const save = async (state) => { await s.save(state); if (++saves === 3) throw new Error('corte'); };
+	await sync(library([game(1), game(2), game(3)]), {}, s, save, { add: true }).catch(() => {});
+	assert.deepEqual(Object.values(s.saved).map((e) => e.appid).filter((id) => s.apps.has(id)).length, s.apps.size - 1);
+});
+test('Quitar respeta los accesos del usuario', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state);
+	assert.equal(await removeAll(state, s, s.save), 2); assert.deepEqual([...s.apps.keys()], [1]); assert.deepEqual(s.saved, {});
+	assert.equal((await s.sync([game(1), game(2)], state)).added, 2);
+});

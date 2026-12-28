@@ -1,0 +1,16 @@
+# Copia el plugin a Millennium y guarda antes los accesos actuales de Steam. No cambia nada mas.
+# Con -Quitar borra el plugin (antes, usa su boton Quitar para retirar los juegos).
+param([switch]$Quitar)
+$ErrorActionPreference = 'Stop'
+$steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath.Replace('/', '\')
+$target = Join-Path $steam 'millennium\plugins\bibliotecas.star'
+if ($Quitar) { if (Test-Path $target) { Remove-Item $target }; 'Plugin quitado. Reinicia Steam.'; return }
+if (-not (Test-Path (Split-Path $target))) { throw 'No se encuentra Millennium.' }
+$backup = Join-Path $PSScriptRoot ('copia-accesos\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+Get-ChildItem (Join-Path $steam 'userdata\*\config\shortcuts.vdf') -ErrorAction SilentlyContinue | ForEach-Object {
+    New-Item -ItemType Directory -Force $backup | Out-Null
+    Copy-Item $_.FullName (Join-Path $backup ($_.Directory.Parent.Name + '-shortcuts.vdf'))
+}
+Copy-Item (Join-Path $PSScriptRoot 'dist\bibliotecas.star') $target -Force
+"Plugin copiado en $target"
+"Copia de tus accesos en $backup"

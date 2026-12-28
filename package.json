@@ -1,0 +1,10 @@
+{
+  "name": "bibliotecas",
+  "private": true,
+  "scripts": { "build": "starlight pack", "types": "starlight lsp" },
+  "devDependencies": {
+    "@steambrew/starlight": "1.1.7",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1"
+  }
+}
