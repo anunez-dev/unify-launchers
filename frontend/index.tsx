@@ -1,8 +1,9 @@
 import { definePlugin, DialogButton, Field, TextField } from 'millennium';
 import { useEffect, useRef, useState } from 'react';
 import { SignedOut } from './account';
+import { goToGame, shortcutOf } from './page';
 import { askForCode, forgetSession, openPage, readGames } from './signin';
-import { account, steam, steamIsReady } from './steam';
+import { account, onStart, steam, steamIsReady, wait } from './steam';
 import { decode, removeAll, sync, type Library, type State } from './sync';
 
 const CHECK_EVERY = 60_000;
@@ -45,6 +46,21 @@ async function followChanges() {
 		await withState(async (state, save) => {
 			if (Object.keys(state).length) await sync(await readLibraries(), state, steam, save, { add: false });
 		});
+	} catch (error) {
+		console.warn('Bibliotecas:', error);
+	}
+}
+
+let started = 0;
+
+/** Some launchers have no order to open a game: once open, the game is selected in their window. */
+async function followStart(gameId: unknown) {
+	const mine = ++started;
+	const appid = shortcutOf(gameId);
+	if (!appid) return;
+	try {
+		const [key] = Object.entries((await readStates())[account()] ?? {}).find(([, entry]) => entry.appid === appid) ?? [];
+		if (key) await goToGame(() => backend.show_game(key), wait, () => mine !== started);
 	} catch (error) {
 		console.warn('Bibliotecas:', error);
 	}
@@ -235,5 +251,6 @@ const Icon = () => (
 
 export default definePlugin(() => {
 	setInterval(followChanges, CHECK_EVERY);
+	onStart(followStart);
 	return { title: 'Bibliotecas', icon: <Icon />, content: <Content /> };
 });

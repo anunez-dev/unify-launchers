@@ -18,6 +18,8 @@ def build(folder):
     shutil.copy(light + '\\binaries\\starlight-win32-x64.exe', src + '\\starlight.exe'); shutil.copytree(light + '\\bin\\millennium\\types', src + '\\types')
     path = src + '\\backend\\windows.lua'; text = open(path, encoding='utf8').read(); mark = 'function M.registry_string(subkey, value, classes)\n'; assert mark in text
     open(path, 'w', encoding='utf8').write(text.replace(mark, mark + '    do local all = require("reader").table(require("utils").read_file(os.getenv("BIB_REGISTRO"))) or {}; return all[subkey .. "|" .. tostring(value)] end\n'))
+    path = src + '\\backend\\rockstar.lua'; text = open(path, encoding='utf8').read(); mark = 'picker.select("Rockstar Games Launcher"'; assert mark in text
+    open(path, 'w', encoding='utf8').write(text.replace(mark, 'picker.select("No existe"'))
     r = subprocess.run([src + '\\starlight.exe', 'pack'], cwd=src, env={**os.environ, 'STARLIGHT_TYPES_DIR': src + '\\types'}, capture_output=True, text=True); assert r.returncode == 0, r.stdout + r.stderr
     return src + '\\bibliotecas.star'
 
@@ -48,6 +50,8 @@ def main():
         by = e.rockstar()['by']; assert {k for k, g in by.items() if g['installed']} == {'gta5', 'gta5_gen9', 'gtasa', 'gtasaunreal', 'rdr2'}, {k for k, g in by.items() if g['installed']}
         want = {'gta5': (legacy, j + 'GTA V', f'-launchTitleInFolder "{j}GTA V" @commandline.txt'), 'gta5_gen9': (gen9, j + 'GTA V Enhanced', f'-launchTitleInFolder "{j}GTA V Enhanced"'), 'gtasa': (sa, j + 'sa\\dentro', ''), 'rdr2': (app, folder + '\\rgl', '-minmodeapp=rdr2'), 'gtasaunreal': (trilogy, j + 'sade', '-scCommerceProvider=4')}
         for k, (exe, place, options) in want.items(): assert (by[k]['exe'], by[k]['folder'], by[k]['options']) == (f'"{exe}"', f'"{place}"', options), by[k]
+        show = lambda key: e.lua('show_game', key)['value']  # With the name of a window that does not exist: the real launcher is not touched.
+        assert (show('rockstar:bully'), show('rockstar:rdr2'), show('rockstar:nada'), show('epic:x'), show('x'), show('')) == ('waiting', 'installed', 'installed', 'unknown', 'unknown', 'unknown'); print('ir al juego: correcto')
         assert not e.logs or 'error' not in json.dumps(e.logs[1:]); print('instalar y jugar: correcto; todo correcto')
     finally:
         if e: e.close()

@@ -1,12 +1,16 @@
 -- Rockstar Games: its launcher downloads one file for each game of the account, and the names of those files tell which ones they are.
 -- The files are encrypted and nobody opens them here. There is no sign-in, and nothing leaves this computer.
 local fs = require("fs")
+local picker = require("picker")
 local windows = require("windows")
 
 local M = { id = "rockstar", name = "Rockstar Games" }
 
 local UNINSTALL = "SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
 local FOLDERS = "SOFTWARE\\WOW6432Node\\Rockstar Games\\"
+
+-- In the launcher, the three are one.
+local TRILOGY = "Grand Theft Auto: The Trilogy - The Definitive Edition"
 
 -- By Rockstar's code: the name, its keys in the list of installed programs, its key in Rockstar's own list, and its programs.
 -- "wrapper" programs call the launcher and need to be told the folder.
@@ -22,15 +26,15 @@ local GAMES = {
     gta5_gen9 = { "Grand Theft Auto V Enhanced", {}, "GTA V Enhanced", { "PlayGTAV.exe" }, wrapper = true },
     gta3unreal = {
         "Grand Theft Auto III - The Definitive Edition", { "GTA III - Definitive Edition" }, "GTA III - DE",
-        { "Gameface\\Binaries\\Win64\\LibertyCity.exe" }, options = "-scCommerceProvider=4",
+        { "Gameface\\Binaries\\Win64\\LibertyCity.exe" }, options = "-scCommerceProvider=4", page = TRILOGY,
     },
     gtavcunreal = {
         "Grand Theft Auto: Vice City - The Definitive Edition", { "GTA Vice City - Definitive Edition" }, "GTA Vice City - DE",
-        { "Gameface\\Binaries\\Win64\\ViceCity.exe" }, options = "-scCommerceProvider=4",
+        { "Gameface\\Binaries\\Win64\\ViceCity.exe" }, options = "-scCommerceProvider=4", page = TRILOGY,
     },
     gtasaunreal = {
         "Grand Theft Auto: San Andreas - The Definitive Edition", { "GTA San Andreas - Definitive Edition" }, "GTA San Andreas - DE",
-        { "Gameface\\Binaries\\Win64\\SanAndreas.exe" }, options = "-scCommerceProvider=4",
+        { "Gameface\\Binaries\\Win64\\SanAndreas.exe" }, options = "-scCommerceProvider=4", page = TRILOGY,
     },
     rdr = { "Red Dead Redemption", { "Red Dead Redemption" }, nil, { "RDR.exe" } },
     -- Its program only asks the launcher to start it.
@@ -92,6 +96,13 @@ local function find(game)
     end
 end
 
+-- Leaves the launcher in the page of a game that is not installed. One attempt: "waiting" or "pressed" ask for another one.
+function M.show(code)
+    local game = GAMES[code]
+    if not game or find(game) then return "installed" end
+    return picker.select("Rockstar Games Launcher", "Rockstar Games Launcher", game.page or game[1])
+end
+
 function M.library()
     local app = launcher()
     if not app then return { available = false, games = {} } end
@@ -102,7 +113,7 @@ function M.library()
         local program, folder = find(game)
         local installed, options = program ~= nil, game.options or ""
         if not installed or game.launcher then
-            -- The launcher opens, but it does not go to the game by itself.
+            -- The launcher opens, but it does not go to the game by itself: M.show does.
             options = installed and game.launcher or "-enableFullMode -install=" .. code
             program, folder = app, app:match("^(.*)\\")
         elseif game.wrapper then

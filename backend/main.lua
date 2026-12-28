@@ -158,6 +158,22 @@ function save_art_key(key)
 end
 
 ---@ffi
+--- Leaves the launcher that has just been opened in the page of that game. One attempt
+---@param key string
+---@return string "waiting" or "pressed" if it has to be tried again
+function show_game(key)
+    local id, code = key:match("^(%w+):(.+)$")
+    for _, store in ipairs(STORES) do
+        if store.id == id and store.show then
+            local ok, result = pcall(store.show, code)
+            if not ok then logger:error(store.name .. ": " .. tostring(result)) end
+            return ok and result or "failed"
+        end
+    end
+    return "unknown"
+end
+
+---@ffi
 --- Shortcuts created by this plugin, as saved by the frontend
 ---@return string
 function load_state()
@@ -175,7 +191,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.9.0")
+    logger:info("Bibliotecas 0.9.1")
     millennium.ready()
 end
 

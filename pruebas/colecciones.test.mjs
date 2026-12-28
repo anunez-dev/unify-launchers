@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 
-const source = stripTypeScriptTypes(readFileSync(new URL('../frontend/steam.ts', import.meta.url), 'utf8')).replace(/^import .*$/gm, '').replaceAll('export const', 'const');
+const source = stripTypeScriptTypes(readFileSync(new URL('../frontend/steam.ts', import.meta.url), 'utf8')).replace(/^import .*$/gm, '').replace(/^export /gm, '');
 const RESERVED = ['todos', 'sin categoría'];
 
 function fake(apps, hidden = []) {

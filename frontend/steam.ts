@@ -1,7 +1,7 @@
 import { framed, plain } from './art';
 import { decode, type Found, type Game, type Steam } from './sync';
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+export const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 // The parts of Steam that Millennium does not describe.
 const internals = window as any;
 const CAPSULE = 0, HERO = 1, LOGO = 2, HEADER = 3;
@@ -14,6 +14,11 @@ const overview = (appid: number) => internals.appStore?.GetAppOverviewByAppID(ap
 export const account = (): string => internals.App?.m_CurrentUser?.strSteamID ?? '';
 
 export const steamIsReady = (): boolean => Boolean(account() && internals.collectionStore && internals.appStore?.allApps?.length);
+
+/** Tells which game Steam starts, also the ones that only open their launcher. */
+export function onStart(tell: (gameId: string) => void) {
+	(SteamClient.Apps as any).RegisterForGameActionStart((_action: number, gameId: string) => tell(gameId));
+}
 
 async function until(condition: () => boolean, ms: number): Promise<boolean> {
 	for (let waited = 0; waited < ms; waited += 100) {
