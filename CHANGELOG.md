@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.11.0
+
+- Panel nuevo: cada launcher es un estante con las carátulas de tus juegos, y dice cuántos hay por añadir.
+- El progreso se ve en una barra y ya no se pierde al cerrar el panel.
+- Los avisos salen junto al launcher o al botón que los causa.
+- Quitar los juegos pide confirmación.
+
 ## 0.10.0
 
 - Los juegos repetidos ya no se filtran: cada launcher añade todos los suyos, aunque estén también en Steam o en otro.

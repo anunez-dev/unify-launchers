@@ -93,7 +93,7 @@ export function libraryIsReady(state: State, steam: Steam): boolean {
 	return ids.length < 2 || ids.some((id) => steam.exists(id));
 }
 
-export async function sync(libraries: Library[], state: State, steam: Steam, save: Save, options: { add: boolean; onProgress?: (text: string) => void }): Promise<Result> {
+export async function sync(libraries: Library[], state: State, steam: Steam, save: Save, options: { add: boolean; onProgress?: (text: string, fraction: number) => void }): Promise<Result> {
 	const result: Result = { added: 0, updated: 0, deleted: 0, removed: 0, problems: [] };
 	if (!libraryIsReady(state, steam)) {
 		result.problems.push('Steam aún no ha cargado los juegos añadidos. Inténtalo de nuevo en un momento.');
@@ -127,7 +127,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			if (options.add && entry?.repeated) entry = undefined;
 			if (!entry) {
 				if (!options.add) continue;
-				options.onProgress?.(`${library.name}: ${index + 1} de ${games.length}`);
+				options.onProgress?.(`${library.name}: ${index + 1} de ${games.length}`, (index + 1) / games.length);
 				let appid: number;
 				try {
 					appid = await steam.add(game);
@@ -185,7 +185,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 				const { level = 0, images } = found[game.key] ?? {};
 				const good = await steam.setArt(entry.appid!, game, images).catch(() => false);
 				if (good && level) entry.art = level;
-				options.onProgress?.(`Imágenes: ${++done} de ${total}`);
+				options.onProgress?.(`Imágenes: ${++done} de ${total}`, done / total);
 			}),
 		);
 		await save(state);

@@ -11,6 +11,12 @@ const STEAM_GAMES = 'STEAM', ALL_GAMES = 'TODOS LOS JUEGOS';
 
 const overview = (appid: number) => internals.appStore?.GetAppOverviewByAppID(appid) ?? null;
 
+/** The cover that Steam keeps of a shortcut, in this computer. */
+export function coverOf(appid: number): string | undefined {
+	const app = overview(appid);
+	return app ? internals.appStore.GetCustomVerticalCapsuleURLs?.(app)?.[0] : undefined;
+}
+
 export const account = (): string => internals.App?.m_CurrentUser?.strSteamID ?? '';
 
 export const steamIsReady = (): boolean => Boolean(account() && internals.collectionStore && internals.appStore?.allApps?.length);
