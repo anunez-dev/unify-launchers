@@ -48,7 +48,7 @@ end
 
 -- Returns the decoded answer, or nil, the problem and whether Epic refused the session.
 local function request(url, options)
-    options.user_agent = "Bibliotecas"
+    options.user_agent = "Unify Launchers"
     local response, problem = http.request(url, options)
     if not response then return nil, "Epic no responde: " .. tostring(problem) end
     local data = reader.table(response.body)

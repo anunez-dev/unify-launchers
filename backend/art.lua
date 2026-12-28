@@ -38,7 +38,7 @@ end
 
 -- Returns the answer, or nil and the status.
 local function get(url, headers)
-    local response = http.get(url, { user_agent = "Bibliotecas", headers = headers, timeout = 15 })
+    local response = http.get(url, { user_agent = "Unify Launchers", headers = headers, timeout = 15 })
     if not response then return nil, 0 end
     local data = response.status == 200 and reader.table(response.body)
     return data or nil, response.status
@@ -169,7 +169,7 @@ end
 function M.download(url)
     if not url:find("^https://[%w-]+%.steamgriddb%.com/") then return nil end
     local file = folder() .. "bibliotecas-imagen.tmp"
-    local done = http.download(url, file, { user_agent = "Bibliotecas", timeout = 30 })
+    local done = http.download(url, file, { user_agent = "Unify Launchers", timeout = 30 })
     local data = done and done.status == 200 and utils.read_file(file)
     if fs.exists(file) then fs.remove(file) end
     return data and utils.base64_encode(data)

@@ -11,6 +11,6 @@ try {
     Push-Location $short
     try { & .\starlight.exe pack } finally { Pop-Location }
     if ($LASTEXITCODE) { throw "El compilador ha fallado ($LASTEXITCODE)" }
-    Copy-Item "$short\bibliotecas.star" (Join-Path $PSScriptRoot 'dist')
+    Copy-Item "$short\unify-launchers.star" (Join-Path $PSScriptRoot 'dist')
 } finally { Remove-Item -Recurse -Force $short }
 Get-ChildItem (Join-Path $PSScriptRoot 'dist') -Filter *.star | ForEach-Object { "$($_.Name) $($_.Length) bytes" }

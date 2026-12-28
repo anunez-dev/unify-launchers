@@ -21,7 +21,7 @@ def build(folder):
     path = src + '\\backend\\rockstar.lua'; text = open(path, encoding='utf8').read(); mark = 'picker.select("Rockstar Games Launcher"'; assert mark in text
     open(path, 'w', encoding='utf8').write(text.replace(mark, 'picker.select("No existe"'))
     r = subprocess.run([src + '\\starlight.exe', 'pack'], cwd=src, env={**os.environ, 'STARLIGHT_TYPES_DIR': src + '\\types'}, capture_output=True, text=True); assert r.returncode == 0, r.stdout + r.stderr
-    return src + '\\bibliotecas.star'
+    return src + '\\unify-launchers.star'
 
 
 class Local(Engine):

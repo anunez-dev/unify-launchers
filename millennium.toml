@@ -1,7 +1,8 @@
 [plugin]
+# The id is the first name of the plugin: Millennium keeps under it the list of added games.
 id = "local.bibliotecas"
-name = "Bibliotecas"
-version = "0.11.0"
+name = "Unify Launchers"
+version = "0.12.0"
 author = "anune"
 description = "Lista en Steam los juegos de otros launchers, instalados o no."
 
@@ -13,4 +14,4 @@ sources = ["backend/**/*.lua"]
 entry = "frontend/index.tsx"
 
 [compiler]
-output_path = "bibliotecas.star"
+output_path = "unify-launchers.star"

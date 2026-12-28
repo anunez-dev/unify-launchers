@@ -80,7 +80,7 @@ export async function followChanges() {
 			if (Object.keys(state).length) await sync(await readLibraries(), state, steam, save, { add: false });
 		});
 	} catch (error) {
-		console.warn('Bibliotecas:', error);
+		console.warn('Unify Launchers:', error);
 	}
 }
 
@@ -95,7 +95,7 @@ export async function refresh() {
 		// While an update runs, it is the one that knows.
 		change(view.working === 'update' ? { hasKey } : { libraries, state: states[account()] ?? {}, hasKey });
 	} catch (error) {
-		console.error('Bibliotecas:', error);
+		console.error('Unify Launchers:', error);
 		note('update', message(error));
 	}
 }
@@ -111,7 +111,7 @@ async function run(working: View['working'], place: string, work: () => Promise<
 		if (typeof done === 'string') note(place, done);
 		else note(place, done.text, done.problems);
 	} catch (error) {
-		console.error('Bibliotecas:', error);
+		console.error('Unify Launchers:', error);
 		note(place, message(error));
 	}
 	change({ working: undefined, waiting: undefined, progress: undefined });

@@ -29,7 +29,7 @@ local function field(value, name) return type(value) == "table" and value[name] 
 -- Returns the data, or nil and the problem.
 local function ask(query, pass)
     local headers = { ["x-client-id"] = "EAX-JUNO-CLIENT", Authorization = pass and "Bearer " .. pass or nil }
-    local response, problem = http.request(SERVICE .. utils.url_encode(query), { method = "GET", headers = headers, user_agent = "Bibliotecas", timeout = 30 })
+    local response, problem = http.request(SERVICE .. utils.url_encode(query), { method = "GET", headers = headers, user_agent = "Unify Launchers", timeout = 30 })
     if not response then return nil, "EA no responde: " .. tostring(problem) end
     local answer = reader.table(response.body)
     local data = field(answer, "data")

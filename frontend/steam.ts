@@ -105,7 +105,7 @@ export const steam: Steam = {
 				}
 			}
 			if (ready) continue;
-			console.warn('Bibliotecas: imagen no disponible', name, last);
+			console.warn('Unify Launchers: imagen no disponible', name, last);
 			// Not every game has a logo or an icon.
 			if (name !== 'logo' && name !== 'icon') complete = false;
 		}

@@ -85,7 +85,7 @@ class Engine:
 
 
 if __name__ == '__main__':
-    e = Engine((sys.argv[1:] or [os.path.join(ROOT, 'dist', 'bibliotecas.star')])[0])
+    e = Engine((sys.argv[1:] or [os.path.join(ROOT, 'dist', 'unify-launchers.star')])[0])
     try:
         t = time.time(); r = e.lua('get_libraries'); print('ready', e.ready, 'ms', round((time.time() - t) * 1000)); t = time.time(); e.lua('get_libraries'); print('segunda ms', round((time.time() - t) * 1000))
         libs = json.loads(r['value'])

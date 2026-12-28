@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.12.0
+
+- El plugin se llama ahora Unify Launchers. Se conservan los juegos añadidos, las colecciones y las sesiones.
+- El archivo pasa a ser `unify-launchers.star`. El instalador quita el antiguo; si lo copias a mano, borra antes `bibliotecas.star`.
+
 ## 0.11.0
 
 - Panel nuevo: cada launcher es un estante con las carátulas de tus juegos, y dice cuántos hay por añadir.

@@ -1,5 +1,5 @@
 {
-  "name": "bibliotecas",
+  "name": "unify-launchers",
   "private": true,
   "scripts": { "build": "starlight pack", "types": "starlight lsp" },
   "devDependencies": {

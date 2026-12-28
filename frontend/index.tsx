@@ -17,7 +17,7 @@ async function followStart(gameId: unknown) {
 		const key = await keyOf(appid);
 		if (key) await goToGame(() => backend.show_game(key), wait, () => mine !== started);
 	} catch (error) {
-		console.warn('Bibliotecas:', error);
+		console.warn('Unify Launchers:', error);
 	}
 }
 
@@ -30,5 +30,5 @@ const Icon = () => (
 export default definePlugin(() => {
 	setInterval(followChanges, CHECK_EVERY);
 	onStart(followStart);
-	return { title: 'Bibliotecas', icon: <Icon />, content: <Panel /> };
+	return { title: 'Unify Launchers', icon: <Icon />, content: <Panel /> };
 });

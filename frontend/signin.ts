@@ -57,7 +57,7 @@ let view: any;
 const browser: Browser = {
 	async open(url, hidden) {
 		if (!hidden) return open(url);
-		view = (SteamClient as any).BrowserView.Create({ strName: 'Bibliotecas', strInitialURL: url, bOnlyAllowTrustedPopups: true });
+		view = (SteamClient as any).BrowserView.Create({ strName: 'Unify Launchers', strInitialURL: url, bOnlyAllowTrustedPopups: true });
 		view.SetVisible(false);
 	},
 	close() {
