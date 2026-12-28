@@ -117,7 +117,7 @@ const Content = () => {
 				setWaiting('');
 			}
 			const { ok, problem, url } = answer(await backend.sign_in(library.id, code));
-			if (url) openPage(url);
+			if (url) await openPage(url);
 			if (!ok) return `${problem}${url ? ' Hazlo en la ventana de Steam y vuelve a iniciar sesión aquí.' : ''}`;
 			await refresh();
 			return `Sesión de ${library.name} iniciada. Pulsa Actualizar para añadir sus juegos.`;

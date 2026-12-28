@@ -2,8 +2,21 @@
 import { ChromeDevToolsProtocol } from 'millennium';
 import { waitForCode, type Page } from './code';
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// Not steam://openurl: Steam sends the pages of other sites to the person's own browser, out of our sight.
+async function open(url: string) {
+	const browser = () => (window as any).MainWindowBrowserManager;
+	// Steam only creates its browser the first time that somebody visits a page.
+	if (!browser()) SteamClient.URL.ExecuteSteamURL('steam://store');
+	for (let tries = 0; !browser() && tries < 100; tries++) await wait(100);
+	if (!browser()) throw new Error('El navegador de Steam no está listo. Abre la Tienda e inténtalo de nuevo.');
+	browser().ShowURL(url);
+}
+
 const pages: Page = {
-	open: (url) => SteamClient.URL.ExecuteSteamURL(url),
+	open,
+	leave: () => SteamClient.URL.ExecuteSteamURL('steam://nav/games'),
 	async list() {
 		const { targetInfos } = await ChromeDevToolsProtocol.send('Target.getTargets');
 		return targetInfos.map(({ targetId, url }) => ({ id: targetId, url }));
@@ -17,9 +30,9 @@ const pages: Page = {
 			await ChromeDevToolsProtocol.send('Target.detachFromTarget', { sessionId }).catch(() => {});
 		}
 	},
-	wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+	wait,
 };
 
-export const openPage = (url: string) => pages.open(`steam://openurl/${url}`);
+export const openPage = open;
 
 export const askForCode = (signInUrl: string, codeUrl: string, cancelled: () => boolean) => waitForCode(pages, signInUrl, codeUrl, cancelled);

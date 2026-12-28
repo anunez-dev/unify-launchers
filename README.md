@@ -3,7 +3,7 @@
 Plugin de Millennium (3.10 o posterior) que lista en Steam los juegos de otros launchers, estén o no instalados. No usa GOG Galaxy.
 
 - **Ubisoft**: lee la configuración y la propiedad de la caché local de Ubisoft Connect. No pide iniciar sesión y no envía nada; solo descarga las imágenes públicas de los juegos.
-- **Epic Games**: lee la biblioteca de tu cuenta con el método no oficial de Legendary. Inicias sesión en la página de Epic, en el navegador de Steam; el plugin no ve la contraseña. Guarda la sesión y la lista en `Steam\millennium\config\bibliotecas-epic.dat`, cifrado para tu usuario de Windows. Si no pulsas Actualizar en unas semanas, puede pedirte entrar otra vez.
+- **Epic Games**: lee la biblioteca de tu cuenta con el método no oficial de Legendary. Inicias sesión en la página de Epic, dentro del navegador de Steam; el plugin no ve la contraseña. Guarda la sesión y la lista en `Steam\millennium\config\bibliotecas-epic.dat`, cifrado para tu usuario de Windows. Si no pulsas Actualizar en unas semanas, puede pedirte entrar otra vez.
 - Jugar abre el juego. Si no está instalado, abre su instalación en el launcher; al instalarlo cambia solo a Jugar en un minuto.
 - Los juegos quedan en una colección con el nombre del launcher. Los que borres a mano no vuelven.
 
