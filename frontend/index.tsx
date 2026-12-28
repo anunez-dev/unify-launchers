@@ -109,7 +109,7 @@ const Content = () => {
 		run(async () => {
 			cancelled.current = false;
 			setWaiting(library.id);
-			setStatus(`Inicia sesión en ${library.name} en la ventana principal de Steam.`);
+			setStatus(`Inicia sesión en ${library.name} en la ventana que se abre.`);
 			let code: string;
 			try {
 				code = await askForCode(library.sign_in_url!, library.code_url!, () => cancelled.current);
@@ -118,7 +118,7 @@ const Content = () => {
 			}
 			const { ok, problem, url } = answer(await backend.sign_in(library.id, code));
 			if (url) await openPage(url);
-			if (!ok) return `${problem}${url ? ' Hazlo en la ventana de Steam y vuelve a iniciar sesión aquí.' : ''}`;
+			if (!ok) return `${problem}${url ? ' Hazlo en la ventana que se abre y vuelve a iniciar sesión aquí.' : ''}`;
 			await refresh();
 			return `Sesión de ${library.name} iniciada. Pulsa Actualizar para añadir sus juegos.`;
 		});
