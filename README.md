@@ -39,7 +39,7 @@ La primera vez, activa **Bibliotecas** en los plugins de Millennium, inicia sesi
 - **Juegos nuevos:** pulsa **Actualizar** después de comprar. En Rockstar, abre antes su launcher.
 - **Repetidos:** si tienes un juego en varias tiendas, aparece una vez por cada una.
 - **Borrados:** los juegos que quites a mano no vuelven a añadirse.
-- **Desinstalar:** pulsa **Quitar** en el panel y borra `bibliotecas.star`. No se desinstala ningún juego.
+- **Desinstalar:** pulsa **Quitar juegos** en el panel y borra `bibliotecas.star`. No se desinstala ningún juego.
 
 ## Privacidad
 
