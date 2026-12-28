@@ -14,5 +14,21 @@ Plugin de Millennium (3.10 o posterior) que lista en Steam los juegos de otros l
 - Jugar abre el juego. Si no está instalado, abre su instalación en el launcher; al instalarlo cambia solo a Jugar en un minuto.
 - Los juegos quedan en una colección con el nombre del launcher. Los que borres a mano no vuelven.
 
+## Compilar e instalar
+
+Hace falta Windows, [Millennium](https://steambrew.app) y Node.js. La primera vez, `npm install`.
+
 `construir.ps1` compila en `dist`, `instalar.ps1` lo copia a Millennium (`-Quitar` lo borra).
 Pruebas: `node --test pruebas/*.test.mjs`, `py -X utf8 pruebas/motor.py <ruta corta del .star>` y `py -X utf8 pruebas/epic.py <ruta corta del .star>` (Epic inventado). Igual con `pruebas/arte.py`, `pruebas/battlenet.py` y `pruebas/ea.py`. `py -X utf8 pruebas/rockstar.py` compila una copia propia y no necesita ruta.
+
+## Créditos
+
+- [Legendary](https://github.com/derrod/legendary): referencia para leer la biblioteca de Epic Games.
+- Las integraciones de la comunidad para GOG Galaxy mantenidas por [melcom-creations](https://github.com/melcom-creations) y sus autores originales: referencia para Ubisoft, EA, Rockstar y Battle.net.
+- [Millennium](https://github.com/SteamClientHomebrew/Millennium) y [SteamGridDB](https://www.steamgriddb.com).
+
+## Aviso
+
+Proyecto no oficial, sin relación con Valve, Epic Games, Ubisoft, Electronic Arts, Rockstar Games ni Blizzard. Usa métodos no oficiales para leer las bibliotecas, que pueden dejar de funcionar. Las marcas son de sus dueños.
+
+Licencia [MIT](LICENSE).
