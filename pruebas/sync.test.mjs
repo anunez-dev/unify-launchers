@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decode, sync, removeAll } from '../frontend/sync.ts';
 
-const game = (n, installed = false) => ({ key: `ubisoft:${n}`, title: `Juego ${n}`, installed, exe: '"u.exe"', folder: '"c"', options: `uplay://${installed ? 'launch' : 'install'}/${n}`, images: {} });
+const game = (n, installed = false) => ({ key: `ubisoft:${n}`, title: `Juego ${n}`, same: `juego ${n}`, installed, exe: '"u.exe"', folder: '"c"', options: `uplay://${installed ? 'launch' : 'install'}/${n}`, images: {} });
 const library = (games, more = {}) => [{ id: 'ubisoft', name: 'Ubisoft', available: true, games, ...more }];
 
 function fakeSteam() {
 	const apps = new Map([[1, { title: 'Acceso del usuario', options: '' }]]);
 	const s = { apps, collections: { Ubisoft: [1] }, saved: null, next: 100, artFails: false, addFails: null,
+		mine: [], owned: async () => { if (s.ownedFails) throw new Error('sin lista'); return s.mine; },
 		exists: (id) => apps.has(id),
 		async add(g) { if (s.addFails === g.key) throw new Error('fallo'); apps.set(++s.next, { title: g.title, options: g.options, art: 0 }); return s.next; },
 		async remove(id) { apps.delete(id); },
@@ -107,4 +108,42 @@ test('al poner la clave solo se repiten las que podían mejorar', async () => {
 test('sin red quedan las del launcher y se reintenta', async () => {
 	const s = fakeSteam(), state = {}; s.findFails = true; await s.sync([game(1)], state); assert.equal(s.apps.get(101).art, 1); assert.equal(s.apps.get(101).images, undefined); assert.ok(!state['ubisoft:1'].art);
 	s.findFails = false; await s.sync([game(1)], state); assert.equal(state['ubisoft:1'].art, 2);
+});
+
+// Epic goes first in the list on purpose: the order must not matter.
+const epic = (n) => ({ ...game(n), key: `epic:${n}` });
+const both = (mine, theirs, more = {}) => [{ id: 'epic', name: 'Epic', available: true, general: true, games: theirs.map(epic) }, { id: 'ubisoft', name: 'Ubisoft', available: true, games: mine.map((n) => game(n)), ...more }];
+const titles = (s) => [...s.apps.values()].slice(1).map((a) => a.title);
+const run = (s, state, libraries, add = true) => sync(libraries, state, s, s.save, { add });
+const present = (state) => Object.keys(state).filter((k) => state[k].appid).sort();
+
+test('repetidos: Steam, luego su launcher y al final Epic', async () => {
+	const s = fakeSteam(), state = {}; s.mine = ['juego 1', 'juego 2'];
+	const r = await run(s, state, both([1, 3, 4], [1, 2, 3, 5]));
+	assert.deepEqual(present(state), ['epic:5', 'ubisoft:3', 'ubisoft:4']); assert.equal(r.repeated, 4); assert.equal(r.added, 3); assert.equal(r.deleted, 0);
+	const again = await run(s, state, both([1, 3, 4], [1, 2, 3, 5])); assert.deepEqual([again.added, again.repeated, again.deleted], [0, 0, 0]); assert.equal(titles(s).length, 3);
+});
+test('repetidos: los que ya estaban añadidos se quitan', async () => {
+	const s = fakeSteam(), state = {}; await run(s, state, both([], [1, 2, 3])); s.mine = ['juego 2'];
+	const r = await run(s, state, both([1], [1, 2, 3])); assert.equal(r.repeated, 2); assert.deepEqual(present(state), ['epic:3', 'ubisoft:1']); assert.equal(s.apps.size, 3); assert.equal(s.apps.has(1), true);
+});
+test('repetidos: vuelve si la otra biblioteca lo pierde, pero no si solo falla', async () => {
+	const s = fakeSteam(), state = {}; s.mine = ['juego 2']; await run(s, state, both([1, 9], [1, 2]));
+	await run(s, state, both([], [1, 2], { games: undefined, problem: 'fallo' })); assert.equal(state['epic:1'].appid, null);
+	await run(s, state, both([9], [1, 2]), false); assert.equal(state['epic:1'].appid, null);
+	s.mine = []; await run(s, state, both([9], [1, 2])); assert.ok(state['epic:1'].appid && state['epic:2'].appid); assert.equal(state['epic:1'].repeated, undefined);
+});
+test('repetidos: lo que borró el usuario no vuelve ni tapa a otro', async () => {
+	const s = fakeSteam(), state = {}; await run(s, state, both([1, 2], [3])); s.apps.delete(state['ubisoft:1'].appid);
+	await run(s, state, both([1, 2], [1, 3])); assert.ok(state['epic:1'].appid); assert.equal(state['ubisoft:1'].appid, null);
+	s.apps.delete(state['epic:3'].appid); s.mine = ['juego 3']; await run(s, state, both([1, 2], [1, 3])); s.mine = []; await run(s, state, both([1, 2], [1, 3])); assert.equal(state['epic:3'].appid, null);
+});
+test('repetidos: si el preferido no se puede añadir, queda el otro', async () => {
+	const s = fakeSteam(), state = {}; s.addFails = 'ubisoft:1'; await run(s, state, both([1], [1])); assert.deepEqual(present(state), ['epic:1']);
+	s.addFails = null; await run(s, state, both([1], [1])); assert.deepEqual(present(state), ['ubisoft:1']);
+});
+test('repetidos: sin la lista de Steam no se toca nada', async () => {
+	const s = fakeSteam(), state = {}; await run(s, state, both([1], [2])); const before = structuredClone(state); s.ownedFails = true;
+	await assert.rejects(run(s, state, both([1, 3], [1, 2]))); assert.deepEqual(state, before);
+	assert.equal((await run(s, state, both([1], [2]), false)).problems.length, 0);
 });

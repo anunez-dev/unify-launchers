@@ -5,6 +5,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 // The parts of Steam that Millennium does not describe.
 const internals = window as any;
 const CAPSULE = 0, HERO = 1, LOGO = 2, HEADER = 3;
+const GAME = 1;
 
 const overview = (appid: number) => internals.appStore?.GetAppOverviewByAppID(appid) ?? null;
 
@@ -22,6 +23,15 @@ async function until(condition: () => boolean, ms: number): Promise<boolean> {
 
 export const steam: Steam = {
 	exists: (appid) => overview(appid) !== null,
+
+	async owned() {
+		// Those lent by the family do not count: they can stop being there.
+		const games = internals.appStore.allApps.filter((app: any) => app.app_type === GAME && app.subscribed_to && !app.owner_account_id);
+		const names: string[] = games.map((app: any) => app.display_name);
+		const { keys = [] } = decode<{ keys?: string[] }>(await backend.same_keys(JSON.stringify(names)), {});
+		if (keys.length !== names.length) throw new Error('No se pudo leer la lista de juegos de Steam.');
+		return keys;
+	},
 
 	async add(game: Game) {
 		const appid = await SteamClient.Apps.AddShortcut(game.title, game.exe, game.folder, game.options);

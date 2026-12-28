@@ -7,7 +7,7 @@ local reader = require("reader")
 local utils = require("utils")
 local windows = require("windows")
 
-local M = { id = "epic", name = "Epic Games" }
+local M = { id = "epic", name = "Epic Games", general = true }
 
 -- Public identity of Epic's launcher, the same for everybody.
 local CLIENT = { user = "34a02cf8f4414e29b15921876da36f9a", pass = "daafbccc737745039dffe53d94fc76cf" }

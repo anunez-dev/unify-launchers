@@ -2,6 +2,7 @@ local json = require("json")
 local logger = require("logger")
 local millennium = require("millennium")
 local art = require("art")
+local reader = require("reader")
 local titles = require("titles")
 
 local STORES = { require("ubisoft"), require("epic") }
@@ -10,6 +11,7 @@ local STORES = { require("ubisoft"), require("epic") }
 local function split(games)
     local real, hidden = {}, {}
     for _, game in ipairs(games) do
+        game.same = titles.same_key(game.title)
         if titles.is_game(game.title) then real[#real + 1] = game else hidden[#hidden + 1] = game.key end
     end
     return #real > 0 and real or nil, #hidden > 0 and hidden or nil
@@ -35,9 +37,20 @@ function get_libraries()
             code_url = store.code_url,
             games = games,
             hidden = hidden,
+            general = store.general,
         }
     end
     return json.encode(result)
+end
+
+---@ffi
+--- For each name, what it has in common with the same game in another launcher
+---@param names string JSON list
+---@return string
+function same_keys(names)
+    local keys = {}
+    for _, name in ipairs(reader.table(names) or {}) do keys[#keys + 1] = titles.same_key(tostring(name)) end
+    return json.encode({ keys = #keys > 0 and keys or nil })
 end
 
 -- Runs one function of a launcher. What it returns is a problem, and maybe the page that solves it.
@@ -152,7 +165,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.3.0")
+    logger:info("Bibliotecas 0.4.0")
     millennium.ready()
 end
 

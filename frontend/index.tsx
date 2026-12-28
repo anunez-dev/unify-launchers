@@ -107,7 +107,8 @@ const Content = () => {
 				setLibraries(found);
 				const result = await sync(found, state, steam, save, { add: true, onProgress: setStatus });
 				const removed = result.removed ? [`${result.removed} que no son juegos, quitados.`] : [];
-				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...removed, ...problems, ...result.problems].join(' ');
+				const repeated = result.repeated ? [`${result.repeated} repetidos, sin añadir.`] : [];
+				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...removed, ...repeated, ...problems, ...result.problems].join(' ');
 			}),
 		);
 
@@ -162,7 +163,7 @@ const Content = () => {
 					</Field>
 				);
 			})}
-			<Field label="Añadir a la biblioteca" description="Los juegos borrados a mano no vuelven a añadirse.">
+			<Field label="Añadir a la biblioteca" description="Los juegos borrados a mano no vuelven a añadirse. De los repetidos queda uno: el de Steam, o si no, el de su propio launcher.">
 				<DialogButton disabled={working} onClick={update}>
 					{working ? 'Trabajando…' : 'Actualizar'}
 				</DialogButton>

@@ -3,6 +3,8 @@
 export interface Game {
 	key: string;
 	title: string;
+	/** Equal in every launcher that has the same game. */
+	same: string;
 	installed: boolean;
 	exe: string;
 	folder: string;
@@ -22,6 +24,8 @@ export interface Library {
 	games?: Game[];
 	/** Keys of what the launcher sells but is not a game. */
 	hidden?: string[];
+	/** It sells games of other companies, so their own launchers go before it. */
+	general?: boolean;
 }
 
 /** For each picture, where to look for it, the best place first. */
@@ -33,19 +37,23 @@ export interface Found {
 	images?: Pictures;
 }
 
-/** A shortcut that this plugin created. Without appid, the user deleted it from Steam. */
+/** A shortcut that this plugin created. Without appid, the user deleted it from Steam, or it is repeated. */
 export interface Entry {
 	appid: number | null;
 	options: string;
 	title: string;
 	/** Level of its pictures. Older versions saved true. */
 	art?: number | boolean;
+	/** The library that already has this game: STEAM or the id of a launcher. */
+	repeated?: string;
 }
 
 export type State = Record<string, Entry>;
 
 export interface Steam {
 	exists(appid: number): boolean;
+	/** The "same" of the games that the person owns in Steam. */
+	owned(): Promise<string[]>;
 	add(game: Game): Promise<number>;
 	remove(appid: number): Promise<void>;
 	setOptions(appid: number, options: string): Promise<void>;
@@ -64,6 +72,8 @@ export interface Result {
 	deleted: number;
 	/** Things that are not games, added by an older version. */
 	removed: number;
+	/** Games left out because another library already has them. */
+	repeated: number;
 	problems: string[];
 }
 
@@ -74,6 +84,7 @@ export function decode<T>(value: unknown, empty: T): T {
 }
 
 const ART_AT_ONCE = 6;
+const STEAM = 'steam';
 
 type Save = (state: State) => Promise<void>;
 
@@ -84,14 +95,20 @@ export function libraryIsReady(state: State, steam: Steam): boolean {
 }
 
 export async function sync(libraries: Library[], state: State, steam: Steam, save: Save, options: { add: boolean; onProgress?: (text: string) => void }): Promise<Result> {
-	const result: Result = { added: 0, updated: 0, deleted: 0, removed: 0, problems: [] };
+	const result: Result = { added: 0, updated: 0, deleted: 0, removed: 0, repeated: 0, problems: [] };
 	if (!libraryIsReady(state, steam)) {
 		result.problems.push('Steam aún no ha cargado los juegos añadidos. Inténtalo de nuevo en un momento.');
 		return result;
 	}
 	const withoutArt: [Entry, Game][] = [];
+	// Who has each game. Steam goes first, then the launchers with their own games, and the general shops at the end.
+	// If Steam's list cannot be read this fails, and nothing is touched.
+	const owner = new Map<string, string>(options.add ? (await steam.owned()).map((same) => [same, STEAM]) : []);
+	const ordered = [...libraries].sort((a, b) => Number(a.general ?? false) - Number(b.general ?? false));
+	/** While a launcher cannot be read, what it has is not known, so its games stay as they were. */
+	const unread = (id: string) => libraries.some((library) => library.id === id && (library.problem || !library.games?.length));
 	const enough = options.add && (await steam.hasArtKey()) ? 2 : 1;
-	for (const library of libraries) {
+	for (const library of ordered) {
 		if (library.problem) result.problems.push(library.problem);
 		for (const key of options.add ? (library.hidden ?? []) : []) {
 			const entry = state[key];
@@ -106,13 +123,26 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 		const games = library.games ?? [];
 		const fresh: number[] = [];
 		for (const [index, game] of games.entries()) {
-			let entry = state[game.key];
+			let entry: Entry | undefined = state[game.key];
 			if (entry?.appid && !steam.exists(entry.appid)) {
 				// Deleted by the user: remembered, so that it does not come back.
 				entry.appid = null;
 				result.deleted++;
 				await save(state);
 			}
+			const first = owner.get(game.same);
+			if (options.add && first && first !== library.id) {
+				// One that the user deleted stays deleted, even if the other library loses the game.
+				if (entry && !entry.appid && !entry.repeated) continue;
+				if (entry?.appid) await steam.remove(entry.appid);
+				if (!entry?.repeated) result.repeated++;
+				if (entry?.repeated === first) continue;
+				state[game.key] = { appid: null, options: game.options, title: game.title, repeated: first };
+				await save(state);
+				continue;
+			}
+			// The other library no longer has it.
+			if (options.add && entry?.repeated && !unread(entry.repeated)) entry = undefined;
 			if (!entry) {
 				if (!options.add) continue;
 				options.onProgress?.(`${library.name}: ${index + 1} de ${games.length}`);
@@ -130,6 +160,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 				await save(state);
 			}
 			if (!entry.appid) continue;
+			owner.set(game.same, library.id);
 			if (entry.options !== game.options) {
 				await steam.setOptions(entry.appid, game.options);
 				entry.options = game.options;

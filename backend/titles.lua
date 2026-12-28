@@ -28,14 +28,33 @@ local EDITIONS = {
     "legacy edition", "deluxe edition", "celebration edition", "classic edition", "standard edition", "anniversary edition", "enhanced edition", "decapitation edition",
 }
 
--- The key without the edition: the pictures of another edition are better than none.
-function M.loose_key(title)
-    local key = M.key(title)
+local function split_edition(key)
     for _, edition in ipairs(EDITIONS) do
         local start = key:sub(-#edition - 1) == " " .. edition and #key - #edition
-        if start then return (key:sub(1, start - 1):gsub(" the$", "")) end
+        if start then return (key:sub(1, start - 1):gsub(" the$", "")), edition end
     end
     return key
+end
+
+-- The key without the edition: the pictures of another edition are better than none.
+function M.loose_key(title)
+    return (split_edition(M.key(title)))
+end
+
+-- The same game with another name in another launcher.
+local ALIASES = {
+    ["grand theft auto 5 legacy"] = "grand theft auto 5",
+    ["watch dogs legion legion of the dead"] = "watch dogs legion of the dead",
+}
+
+-- Two games of different launchers with the same one are repeated. Stricter than for pictures,
+-- because one of them is taken away: some editions are another game, made again.
+function M.same_key(title)
+    local key = M.key(title)
+    if ALIASES[key] then return ALIASES[key] end
+    local name, edition = split_edition(key)
+    local remade = edition == "enhanced edition" or edition == "definitive edition" and (name:find("^mafia") or name:find("^grand theft auto"))
+    return remade and key or name
 end
 
 local NOT_GAMES = {
