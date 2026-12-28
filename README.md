@@ -2,6 +2,18 @@
 
 Plugin de Millennium (3.10 o posterior) que lista en Steam los juegos de otros launchers, estén o no instalados. No usa GOG Galaxy.
 
+## Instalar
+
+Hace falta [Millennium](https://steambrew.app) 3.10 o posterior. Descarga la [última versión](https://github.com/anunez-dev/millennium-bibliotecas/releases/latest) y elige una forma:
+
+- **Copiar un archivo**: pon `bibliotecas.star` en `Steam\millennium\plugins` (normalmente dentro de `C:\Program Files (x86)`) y reinicia Steam.
+- **Con doble clic**: extrae entero el ZIP y abre `Instalar.cmd`. Guarda antes una copia de tus accesos de Steam.
+
+La primera vez, activa **Bibliotecas** en los plugins de Millennium. Después abre su panel, inicia sesión donde haga falta y pulsa **Actualizar**. Para poner una versión nueva, repite el mismo paso: no se pierde nada.
+
+## Qué hace
+
+
 - **Ubisoft**: lee la configuración y la propiedad de la caché local de Ubisoft Connect. No pide iniciar sesión y no envía nada; solo descarga las imágenes públicas de los juegos.
 - **Epic Games**: lee la biblioteca de tu cuenta con el método no oficial de Legendary. Inicias sesión en la página de Epic, en una ventana del navegador de Steam; el plugin no ve la contraseña. Guarda la sesión y la lista en `Steam\millennium\config\bibliotecas-epic.dat`, cifrado para tu usuario de Windows. Si no pulsas Actualizar en unas semanas, puede pedirte entrar otra vez.
 - **Imágenes**: carátula, cabecera, fondo, logo e icono oficiales de la tienda de Steam, buscando cada juego por su nombre. Con una clave de SteamGridDB (cifrada en `config\bibliotecas-steamgriddb.dat`) se completan las que falten; si no, quedan las del launcher.
@@ -14,11 +26,11 @@ Plugin de Millennium (3.10 o posterior) que lista en Steam los juegos de otros l
 - Jugar abre el juego. Si no está instalado, abre su instalación en el launcher; al instalarlo cambia solo a Jugar en un minuto.
 - Los juegos quedan en una colección con el nombre del launcher. Los que borres a mano no vuelven.
 
-## Compilar e instalar
+## Compilar
 
 Hace falta Windows, [Millennium](https://steambrew.app) y Node.js. La primera vez, `npm install`.
 
-`construir.ps1` compila en `dist`, `instalar.ps1` lo copia a Millennium (`-Quitar` lo borra).
+`construir.ps1` compila en `dist`, `instalar.ps1` lo copia a Millennium (`-Quitar` lo borra). `empaquetar.ps1` prepara las descargas. Al subir a `main` una versión nueva de `millennium.toml`, con su entrada en `CHANGELOG.md`, GitHub la publica sola.
 Pruebas: `node --test pruebas/*.test.mjs`, `py -X utf8 pruebas/motor.py <ruta corta del .star>` y `py -X utf8 pruebas/epic.py <ruta corta del .star>` (Epic inventado). Igual con `pruebas/arte.py`, `pruebas/battlenet.py` y `pruebas/ea.py`. `py -X utf8 pruebas/rockstar.py` compila una copia propia y no necesita ruta.
 
 ## Créditos
