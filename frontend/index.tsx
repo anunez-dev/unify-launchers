@@ -76,6 +76,7 @@ const Content = () => {
 	const [waiting, setWaiting] = useState('');
 	const [hasKey, setHasKey] = useState(false);
 	const [key, setKey] = useState('');
+	const [repeated, setRepeated] = useState<string[] | null>(null);
 	const cancelled = useRef(false);
 
 	const refresh = () => readLibraries().then(setLibraries, (error) => {
@@ -146,6 +147,13 @@ const Content = () => {
 			return text ? 'Clave guardada. Pulsa Actualizar para buscar las imágenes que faltan.' : 'Clave quitada.';
 		});
 
+	const showRepeated = async () => {
+		if (repeated) return setRepeated(null);
+		const place = (id: string) => libraries.find((library) => library.id === id)?.name ?? 'Steam';
+		const entries = Object.values((await readStates())[account()] ?? {}).filter((entry) => entry.repeated);
+		setRepeated(entries.map((entry) => `${entry.title} (${place(entry.repeated!)})`).sort());
+	};
+
 	const clear = () => run(() => withState(async (state, save) => `${await removeAll(state, steam, save)} juegos quitados.`));
 
 	return (
@@ -169,6 +177,9 @@ const Content = () => {
 				</DialogButton>
 			</Field>
 			{status && <Field label={status} />}
+			<Field label="Repetidos" description={repeated ? repeated.join(' · ') || 'Ninguno.' : 'Los que no se añaden, y dónde está el que queda.'}>
+				<DialogButton onClick={() => showRepeated().catch((error) => setStatus(message(error)))}>{repeated ? 'Ocultar' : 'Ver'}</DialogButton>
+			</Field>
 			<Field
 				label="SteamGridDB"
 				description={hasKey ? 'Clave guardada. Completa las imágenes que Steam no tiene.' : 'Opcional: con tu clave gratuita se completan las imágenes que Steam no tiene. Se crea en steamgriddb.com, Preferences, API.'}

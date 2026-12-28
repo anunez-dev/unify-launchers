@@ -28,33 +28,40 @@ local EDITIONS = {
     "legacy edition", "deluxe edition", "celebration edition", "classic edition", "standard edition", "anniversary edition", "enhanced edition", "decapitation edition",
 }
 
-local function split_edition(key)
+-- The key without the edition: the pictures of another edition are better than none.
+function M.loose_key(title)
+    local key = M.key(title)
     for _, edition in ipairs(EDITIONS) do
         local start = key:sub(-#edition - 1) == " " .. edition and #key - #edition
-        if start then return (key:sub(1, start - 1):gsub(" the$", "")), edition end
+        if start then return (key:sub(1, start - 1):gsub(" the$", "")) end
     end
     return key
 end
 
--- The key without the edition: the pictures of another edition are better than none.
-function M.loose_key(title)
-    return (split_edition(M.key(title)))
-end
-
--- The same game with another name in another launcher.
-local ALIASES = {
-    ["grand theft auto 5 legacy"] = "grand theft auto 5",
-    ["watch dogs legion legion of the dead"] = "watch dogs legion of the dead",
+-- What may follow the name of a game and still be the same one. In order: the longer ones go first.
+local VERSIONS = {
+    " edicion .*$", " game of the year edition$", " game of the year$", " goty edition$", " goty$", " spacers choice edition$", " 20 year celebration$",
+    " [^ ]+ edition$", " edition$", " directors cut$", " re elected$", " a post nuclear role playing game$",
+    " remastered$", " remaster$", " remasterizado$", " remasterizada$", " redux$", " enhanced$", " reloaded$", " legacy$", " classic$", " hd$", " the$",
 }
+-- What some shops put before the name.
+local OWNERS = { "^tom clancys ", "^sid meiers ", "^marvels ", "^the " }
+local ALIASES = { ["watch dogs legion legion of the dead"] = "watch dogs legion of the dead" }
 
--- Two games of different launchers with the same one are repeated. Stricter than for pictures,
--- because one of them is taken away: some editions are another game, made again.
+-- Two games of different launchers with the same one are repeated, even if one is a newer version of the other.
+-- Numbers and subtitles always count: they are what tells the games of a series apart.
 function M.same_key(title)
     local key = M.key(title)
-    if ALIASES[key] then return ALIASES[key] end
-    local name, edition = split_edition(key)
-    local remade = edition == "enhanced edition" or edition == "definitive edition" and (name:find("^mafia") or name:find("^grand theft auto"))
-    return remade and key or name
+    key = ALIASES[key] or key
+    -- These were made again from nothing: they are another game with the same name.
+    if key == "mafia definitive edition" or key:find("^grand theft auto .*definitive edition$") then return (key:gsub(" ", "")) end
+    local before
+    repeat
+        before = key
+        for _, version in ipairs(VERSIONS) do key = key:gsub(version, "") end
+    until key == before
+    for _, owner in ipairs(OWNERS) do key = key:gsub(owner, "") end
+    return (key:gsub(" the ", " "):gsub(" and ", " "):gsub(" ", ""))
 end
 
 local NOT_GAMES = {

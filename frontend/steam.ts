@@ -25,8 +25,8 @@ export const steam: Steam = {
 	exists: (appid) => overview(appid) !== null,
 
 	async owned() {
-		// Those lent by the family do not count: they can stop being there.
-		const games = internals.appStore.allApps.filter((app: any) => app.app_type === GAME && app.subscribed_to && !app.owner_account_id);
+		// Lent by the family or bought, if it can be played from Steam it is there.
+		const games = internals.appStore.allApps.filter((app: any) => app.app_type === GAME && (app.subscribed_to || app.owner_account_id));
 		const names: string[] = games.map((app: any) => app.display_name);
 		const { keys = [] } = decode<{ keys?: string[] }>(await backend.same_keys(JSON.stringify(names)), {});
 		if (keys.length !== names.length) throw new Error('No se pudo leer la lista de juegos de Steam.');
@@ -52,6 +52,8 @@ export const steam: Steam = {
 				collection.AsDragDropCollection().RemoveApps([overview(appid)]);
 			}
 		}
+		// Steam forgets the shortcut but would keep its pictures.
+		for (const asset of [CAPSULE, HERO, LOGO, HEADER]) await SteamClient.Apps.ClearCustomArtworkForApp(appid, asset).catch(() => {});
 		SteamClient.Apps.RemoveShortcut(appid);
 		await backend.remove_icon(String(appid));
 		await wait(50);

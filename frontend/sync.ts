@@ -52,7 +52,7 @@ export type State = Record<string, Entry>;
 
 export interface Steam {
 	exists(appid: number): boolean;
-	/** The "same" of the games that the person owns in Steam. */
+	/** The "same" of the games in the Steam library, also those lent by the family. */
 	owned(): Promise<string[]>;
 	add(game: Game): Promise<number>;
 	remove(appid: number): Promise<void>;
