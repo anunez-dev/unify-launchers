@@ -15,10 +15,16 @@ export interface Browser {
 
 export interface Site {
 	url: string;
+	/** Another address for the reading out of sight. */
+	quietUrl?: string;
 	/** Is this a page of the account, with the session already open? */
 	isAccount(url: string): boolean;
 	isSignIn(url: string): boolean;
 	script: string;
+	/** What the script fails with when the session is over. */
+	over?: RegExp;
+	/** Whose cookies are the session. */
+	hosts: string[];
 }
 
 export class SignedOut extends Error {}
@@ -27,6 +33,7 @@ export const BATTLENET: Site = {
 	url: 'https://account.battle.net/',
 	isAccount: (url) => /^https:\/\/account\.battle\.net\/(?!oauth2|callback|login|api)/.test(url),
 	isSignIn: (url) => /^https:\/\/([a-z]+\.)?(account\.)?battle\.net\/([^?#]*\/)?login\b/.test(url),
+	hosts: ['', 'account.', 'oauth.', 'eu.', 'us.', 'kr.', 'eu.account.', 'us.account.', 'kr.account.'].map((host) => `${host}battle.net`),
 	// Only the games leave the page: the answer also has the names of the accounts.
 	script: `(async () => {
 		const read = async (name, key) => {
@@ -40,6 +47,27 @@ export const BATTLENET: Site = {
 		return JSON.stringify({ games: games.map((game) => ({ id: game.titleId, name: game.localizedGameName })), classics: classics.map((game) => ({ name: game.localizedGameName })) });
 	})()`,
 };
+
+// EA's page for its own websites. With "nucleus:rest" it answers with a pass of a few hours instead of going to another page.
+const EA_PASS = 'https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest';
+
+export const EA: Site = {
+	url: EA_PASS,
+	quietUrl: `${EA_PASS}&prompt=none`,
+	isAccount: (url) => /^https:\/\/accounts\.ea\.com\/connect\/auth\b/.test(url),
+	isSignIn: (url) => /^https:\/\/signin\.ea\.com\//.test(url),
+	script: `(async () => {
+		const response = await fetch('${EA_PASS}&prompt=none', { cache: 'no-store' });
+		const answer = await response.json();
+		if (typeof answer.access_token !== 'string') throw new Error(answer.error || 'HTTP ' + response.status);
+		return answer.access_token;
+	})()`,
+	over: /login_required/,
+	hosts: ['ea.com', 'accounts.ea.com', 'signin.ea.com', 'www.ea.com'],
+};
+
+/** By the launcher's id. */
+export const SITES: Record<string, Site> = { battlenet: BATTLENET, ea: EA };
 
 const TEN_MINUTES = 600;
 const HALF_A_MINUTE = 30;
@@ -56,7 +84,7 @@ export async function readAccount(browser: Browser, site: Site, options: { hidde
 		return new Error([text, ...details].filter(Boolean).join(' '));
 	};
 	try {
-		await browser.open(site.url, hidden);
+		await browser.open((hidden && site.quietUrl) || site.url, hidden);
 		for (let second = 0; second < (hidden ? HALF_A_MINUTE : TEN_MINUTES); second++) {
 			await browser.wait(1000);
 			if (options.cancelled?.()) throw new Error('Inicio de sesión cancelado.');
@@ -77,6 +105,7 @@ export async function readAccount(browser: Browser, site: Site, options: { hidde
 				} catch (error) {
 					// The page may still be loading.
 					problem = error;
+					if (hidden && site.over?.test(error instanceof Error ? error.message : String(error))) throw new SignedOut('sesión caducada');
 				}
 			}
 			asking = signIn && !account ? asking + 1 : 0;

@@ -65,7 +65,7 @@ async function updateFromPages(libraries: Library[]): Promise<string[]> {
 	const problems: string[] = [];
 	for (const { id, name } of libraries.filter((library) => library.page_session && library.signed_in)) {
 		try {
-			const { ok, problem } = answer(await backend.sign_in(id, await readGames(true)));
+			const { ok, problem } = answer(await backend.sign_in(id, await readGames(id, true)));
 			if (!ok) problems.push(problem!);
 		} catch (error) {
 			if (error instanceof SignedOut) await backend.expire(id);
@@ -138,7 +138,7 @@ const Content = () => {
 			let code: string;
 			try {
 				code = library.page_session
-					? await readGames(false, () => cancelled.current)
+					? await readGames(library.id, false, () => cancelled.current)
 					: await askForCode(library.sign_in_url!, library.code_url!, () => cancelled.current);
 			} finally {
 				setWaiting('');
@@ -153,7 +153,7 @@ const Content = () => {
 	const signOut = (library: Library) =>
 		run(async () => {
 			const { ok, problem } = answer(await backend.sign_out(library.id));
-			const forgotten = !library.page_session || (await forgetSession().then(() => true, () => false));
+			const forgotten = !library.page_session || (await forgetSession(library.id).then(() => true, () => false));
 			await refresh();
 			if (ok && !forgotten) return `Lista de ${library.name} borrada, pero su web puede seguir con la sesión abierta en el navegador de Steam.`;
 			return ok ? `Sesión de ${library.name} cerrada. Sus juegos siguen en Steam hasta que pulses Quitar.` : problem!;

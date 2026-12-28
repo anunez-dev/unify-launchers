@@ -1,7 +1,7 @@
 [plugin]
 id = "local.bibliotecas"
 name = "Bibliotecas"
-version = "0.7.0"
+version = "0.8.0"
 author = "anune"
 description = "Lista en Steam los juegos de otros launchers, instalados o no."
 

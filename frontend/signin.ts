@@ -1,6 +1,6 @@
 // Signing in happens on the launcher's own page, in a window of Steam's browser. This only waits for the page that shows the code.
 import { ChromeDevToolsProtocol } from 'millennium';
-import { BATTLENET, readAccount, type Browser } from './account';
+import { readAccount, SITES, type Browser } from './account';
 import { waitForCode, type Page } from './code';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -71,24 +71,27 @@ const browser: Browser = {
 	wait,
 };
 
-export const readGames = (hidden: boolean, cancelled?: () => boolean) => readAccount(browser, BATTLENET, { hidden, cancelled });
+export const readGames = (id: string, hidden: boolean, cancelled?: () => boolean) => readAccount(browser, SITES[id], { hidden, cancelled });
 
 /** Makes Steam's browser forget the session of that website, and nothing else. */
-export async function forgetSession() {
-	await browser.open(BATTLENET.url, true);
+export async function forgetSession(id: string) {
+	const site = SITES[id];
+	await browser.open(site.quietUrl ?? site.url, true);
 	try {
 		for (let second = 0; second < 15; second++) {
 			await wait(1000);
-			const page = (await browser.list()).find(({ url }) => BATTLENET.isAccount(url) || BATTLENET.isSignIn(url));
+			const page = (await browser.list()).find(({ url }) => site.isAccount(url) || site.isSignIn(url));
 			if (!page) continue;
 			const { sessionId } = await ChromeDevToolsProtocol.send('Target.attachToTarget', { targetId: page.id, flatten: true });
 			try {
-				for (const host of ['', 'account.', 'oauth.', 'eu.', 'us.', 'kr.', 'eu.account.', 'us.account.', 'kr.account.']) {
-					await ChromeDevToolsProtocol.send('Storage.clearDataForOrigin', { origin: `https://${host}battle.net`, storageTypes: 'cookies' }, sessionId);
+				for (const host of site.hosts) {
+					await ChromeDevToolsProtocol.send('Storage.clearDataForOrigin', { origin: `https://${host}`, storageTypes: 'cookies' }, sessionId);
 				}
 			} finally {
 				await ChromeDevToolsProtocol.send('Target.detachFromTarget', { sessionId }).catch(() => {});
 			}
+			const open = site.isAccount(page.url) && (await inPage(page.id, site.script).then(Boolean, () => false));
+			if (open) throw new Error('La sesión sigue abierta.');
 			return;
 		}
 		throw new Error('La página de la cuenta no respondió.');

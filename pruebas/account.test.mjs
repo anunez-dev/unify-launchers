@@ -1,7 +1,7 @@
 // node --test pruebas/account.test.mjs      Reading the list from the account's page, with a made-up browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTLENET, readAccount, SignedOut } from '../frontend/account.ts';
+import { BATTLENET, EA, readAccount, SignedOut } from '../frontend/account.ts';
 
 const ACCOUNT = 'https://account.battle.net/overview', SIGN_IN = 'https://eu.battle.net/login/es-es/?ref=secreto';
 function fake(steps, run = async () => '{"games":[]}') {
@@ -36,4 +36,15 @@ test('de la respuesta solo salen los juegos', async () => {
 	const run = (status) => new Function('fetch', `return ${BATTLENET.script}`)(async (url) => ({ ok: status === 200, status, json: async () => answers[url] }));
 	assert.deepEqual(JSON.parse(await run(200)), { games: [{ id: 21297, name: 'StarCraft' }], classics: [{ name: 'Diablo® II' }] }); await assert.rejects(run(401), /401/);
 	answers['/api/classic-games'] = {}; await assert.rejects(run(200), /desconocida/);
+});
+test('EA: reconoce sus páginas y saca solo el permiso', async () => {
+	assert.ok(EA.isAccount(EA.url) && EA.isAccount(EA.quietUrl) && EA.isSignIn('https://signin.ea.com/p/juno/login?x=https%3A%2F%2Faccounts.ea.com%2Fconnect%2Fauth'));
+	for (const url of ['https://accounts.ea.com.malo.com/connect/auth', 'https://signin.ea.com/p/juno/login?u=https://accounts.ea.com/connect/auth', 'http://accounts.ea.com/connect/auth', 'https://www.ea.com/']) assert.ok(!EA.isAccount(url), url);
+	const run = (answer) => new Function('fetch', `return ${EA.script}`)(async (url) => { assert.equal(url, EA.quietUrl); return { status: 200, json: async () => answer }; });
+	assert.equal(await run({ access_token: 'abc', expires_in: '3599' }), 'abc'); await assert.rejects(run({ error: 'login_required' }), /login_required/);
+});
+test('EA: oculta y sin sesión, lo dice enseguida; a la vista, espera', async () => {
+	const site = { ...BATTLENET, quietUrl: 'https://account.battle.net/quieto', over: /login_required/ };
+	const b = fake([ACCOUNT], async () => { throw new Error('Error: login_required'); }); await assert.rejects(readAccount(b, site, { hidden: true }), SignedOut); assert.equal(b.ran, 1); assert.deepEqual(b.opened, [[site.quietUrl, true]]);
+	const c = fake([ACCOUNT, SIGN_IN, ACCOUNT], async (n) => { if (n < 2) throw new Error('login_required'); return 'ok'; }); assert.equal(await readAccount(c, site, { hidden: false }), 'ok'); assert.deepEqual(c.opened, [[site.url, false]]);
 });

@@ -1,14 +1,15 @@
 -- Battle.net: the account's own website says what games it has. The person signs in there, inside Steam's browser, and the session
 -- never leaves it: only the names of the games arrive here. What is installed comes from the list of Blizzard's own updater.
 local fs = require("fs")
-local json = require("json")
-local millennium = require("millennium")
 local reader = require("reader")
 local titles = require("titles")
 local utils = require("utils")
 local windows = require("windows")
 
 local M = { id = "battlenet", name = "Battle.net", page_session = true, sign_in_url = "https://account.battle.net/" }
+
+local saved = require("saved")(M.id, M.name)
+M.expire, M.sign_out = saved.expire, saved.remove
 
 local LAUNCHER_PAGE = "https://www.blizzard.com/apps/battle.net/desktop"
 local CLASSIC_PAGE = "https://www.blizzard.com/download/confirmation?platform=windows&locale=enUS&version=LIVE&id="
@@ -57,25 +58,6 @@ local CLASSICS = {
     { "sca", "StarCraft Anthology", game = "s1" },
 }
 
-local saved
-
-local function path()
-    return millennium.get_install_path() .. "\\config\\bibliotecas-battlenet.json"
-end
-
-local function load()
-    if not saved then saved = reader.table(fs.exists(path()) and utils.read_file(path()) or nil) or {} end
-    return saved
-end
-
-local function save()
-    local text = json.encode(saved)
-    local new = path() .. ".new"
-    if not utils.write_file(new, text) then return false end
-    fs.rename(new, path())
-    return utils.read_file(path()) == text
-end
-
 -- Blizzard's title numbers are the family code: 5730135 is "WoW".
 local function family_of(number)
     if type(number) ~= "number" or number < 1 or number >= 2 ^ 32 or number % 1 ~= 0 then return nil end
@@ -85,12 +67,6 @@ local function family_of(number)
         number = math.floor(number / 256)
     end
     return code:find("^%w+$") and code or nil
-end
-
-local function clean(name)
-    if type(name) ~= "string" then return nil end
-    name = name:gsub("\194\160", " "):gsub("\194\174", ""):gsub("\226\132\162", ""):match("^%s*(.-)%s*$")
-    return name ~= "" and name or nil
 end
 
 -- Takes what the page of the account says: { games = { { id, name } }, classics = { { name } } }.
@@ -105,12 +81,12 @@ function M.sign_in(text)
     end
     for _, entry in ipairs(data.games) do
         local family = type(entry) == "table" and family_of(entry.id)
-        local title = family and not GONE[family] and (GAMES[family] and GAMES[family][1] or clean(entry.name))
+        local title = family and not GONE[family] and (GAMES[family] and GAMES[family][1] or titles.clean(entry.name))
         if title then add(family, title) end
         if family == "WoW" then add("WoWC", GAMES.WoWC[1]) end
     end
     for _, entry in ipairs(data.classics) do
-        local title = type(entry) == "table" and clean(entry.name)
+        local title = type(entry) == "table" and titles.clean(entry.name)
         if title then
             local id = title
             for _, classic in ipairs(CLASSICS) do
@@ -120,20 +96,7 @@ function M.sign_in(text)
         end
     end
     table.sort(games, function(a, b) return a.title:lower() < b.title:lower() end)
-    saved = { signed_in = true, games = games }
-    if not save() then return "No se pudo guardar la lista de Battle.net." end
-end
-
--- The website asked for the password again. The games stay.
-function M.expire()
-    load().signed_in = false
-    save()
-end
-
-function M.sign_out()
-    saved = {}
-    if fs.exists(path()) then fs.remove(path()) end
-    if fs.exists(path()) then return "No se pudo borrar la lista de Battle.net." end
+    return saved.save({ signed_in = true, games = games })
 end
 
 -- The fields of a protobuf message, or nil if it is damaged. Of a repeated one, all of them in "each".
@@ -219,8 +182,10 @@ end
 
 -- The program and its options, and whether that plays the game.
 local function how_to_open(game, list, exe)
-    -- A web page, in the person's own browser.
-    local function page(url) return os.getenv("SystemRoot") .. "\\explorer.exe", '"' .. url .. '"', false end
+    local function page(url)
+        local program, options = windows.web_page(url)
+        return program, options, false
+    end
 
     local old = game.classic and classic(game.id)
     local program = old and classic_program(old)
@@ -242,7 +207,7 @@ local function how_to_open(game, list, exe)
 end
 
 function M.library()
-    local data = load()
+    local data = saved.load()
     local list = products()
     local exe, games = launcher(list), {}
     for _, game in ipairs(type(data.games) == "table" and data.games or {}) do

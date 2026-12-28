@@ -77,4 +77,11 @@ function M.is_game(title)
     return true
 end
 
+-- The name without its trademarks, or nil.
+function M.clean(name)
+    if type(name) ~= "string" then return nil end
+    name = name:gsub("\194\160", " "):gsub("\194\174", ""):gsub("\226\132\162", ""):match("^%s*(.-)%s*$")
+    return name ~= "" and name or nil
+end
+
 return M

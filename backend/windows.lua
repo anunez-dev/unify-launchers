@@ -38,6 +38,11 @@ function M.registry_string(subkey, value, classes)
     return text ~= "" and text or nil
 end
 
+-- The program and options that open a page in the person's own browser.
+function M.web_page(url)
+    return os.getenv("SystemRoot") .. "\\explorer.exe", '"' .. url .. '"'
+end
+
 -- Not ffi.new("uint8_t[?]", #text, text): that also copies the final zero, one byte past the end.
 local function bytes(text)
     local out = ffi.new("uint8_t[?]", #text + 1)
