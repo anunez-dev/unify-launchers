@@ -53,8 +53,8 @@ export const steam: Steam = {
 	async setArt(appid, { images }) {
 		const pieces: [string | undefined, number, 'jpg' | 'png', (url: string) => Promise<string>][] = [
 			[images.capsule, CAPSULE, 'jpg', (url) => framed(url, 600, 900)],
-			[images.hero, HEADER, 'jpg', (url) => framed(url, 920, 430)],
-			[images.hero, HERO, 'jpg', (url) => framed(url, 1920, 620)],
+			[images.hero, HEADER, 'jpg', (url) => framed(url, 920, 430, true)],
+			[images.hero, HERO, 'jpg', (url) => framed(url, 1920, 620, true)],
 			[images.logo, LOGO, 'png', plain],
 		];
 		let complete = true;
