@@ -61,8 +61,10 @@ export const steam: Steam = {
 		await wait(50);
 	},
 
-	async setOptions(appid, options) {
-		SteamClient.Apps.SetShortcutLaunchOptions(appid, options);
+	async setTarget(appid, game) {
+		SteamClient.Apps.SetShortcutExe(appid, game.exe);
+		SteamClient.Apps.SetShortcutStartDir(appid, game.folder);
+		SteamClient.Apps.SetShortcutLaunchOptions(appid, game.options);
 	},
 
 	hasArtKey: async () => (await backend.has_art_key()) === true,

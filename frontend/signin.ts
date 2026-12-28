@@ -1,5 +1,6 @@
 // Signing in happens on the launcher's own page, in a window of Steam's browser. This only waits for the page that shows the code.
 import { ChromeDevToolsProtocol } from 'millennium';
+import { BATTLENET, readAccount, type Browser } from './account';
 import { waitForCode, type Page } from './code';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -27,6 +28,17 @@ async function open(url: string) {
 	store.AddWebPageRequest(url, true);
 }
 
+async function inPage(id: string, script: string): Promise<unknown> {
+	const { sessionId } = await ChromeDevToolsProtocol.send('Target.attachToTarget', { targetId: id, flatten: true });
+	try {
+		const { result, exceptionDetails } = await ChromeDevToolsProtocol.send('Runtime.evaluate', { expression: script, returnByValue: true, awaitPromise: true }, sessionId);
+		if (exceptionDetails) throw new Error(String(exceptionDetails.exception?.description ?? exceptionDetails.text).split('\n')[0]);
+		return result.value;
+	} finally {
+		await ChromeDevToolsProtocol.send('Target.detachFromTarget', { sessionId }).catch(() => {});
+	}
+}
+
 const pages: Page = {
 	open,
 	close: () => ours().forEach((id) => tabs()?.RemoveWebPageRequest(id)),
@@ -35,17 +47,55 @@ const pages: Page = {
 		const { targetInfos } = await ChromeDevToolsProtocol.send('Target.getTargets');
 		return targetInfos.map(({ targetId, url }) => ({ id: targetId, url }));
 	},
-	async text(id) {
-		const { sessionId } = await ChromeDevToolsProtocol.send('Target.attachToTarget', { targetId: id, flatten: true });
-		try {
-			const { result } = await ChromeDevToolsProtocol.send('Runtime.evaluate', { expression: 'document.body.innerText', returnByValue: true }, sessionId);
-			return String(result.value ?? '');
-		} finally {
-			await ChromeDevToolsProtocol.send('Target.detachFromTarget', { sessionId }).catch(() => {});
-		}
-	},
+	text: async (id) => String((await inPage(id, 'document.body.innerText')) ?? ''),
 	wait,
 };
+
+// A page of Steam's browser that is never shown.
+let view: any;
+
+const browser: Browser = {
+	async open(url, hidden) {
+		if (!hidden) return open(url);
+		view = (SteamClient as any).BrowserView.Create({ strName: 'Bibliotecas', strInitialURL: url, bOnlyAllowTrustedPopups: true });
+		view.SetVisible(false);
+	},
+	close() {
+		if (view) (SteamClient as any).BrowserView.Destroy(view);
+		else pages.close();
+		view = undefined;
+	},
+	isOpen: pages.isOpen,
+	list: pages.list,
+	run: inPage,
+	wait,
+};
+
+export const readGames = (hidden: boolean, cancelled?: () => boolean) => readAccount(browser, BATTLENET, { hidden, cancelled });
+
+/** Makes Steam's browser forget the session of that website, and nothing else. */
+export async function forgetSession() {
+	await browser.open(BATTLENET.url, true);
+	try {
+		for (let second = 0; second < 15; second++) {
+			await wait(1000);
+			const page = (await browser.list()).find(({ url }) => BATTLENET.isAccount(url) || BATTLENET.isSignIn(url));
+			if (!page) continue;
+			const { sessionId } = await ChromeDevToolsProtocol.send('Target.attachToTarget', { targetId: page.id, flatten: true });
+			try {
+				for (const host of ['', 'account.', 'oauth.', 'eu.', 'us.', 'kr.', 'eu.account.', 'us.account.', 'kr.account.']) {
+					await ChromeDevToolsProtocol.send('Storage.clearDataForOrigin', { origin: `https://${host}battle.net`, storageTypes: 'cookies' }, sessionId);
+				}
+			} finally {
+				await ChromeDevToolsProtocol.send('Target.detachFromTarget', { sessionId }).catch(() => {});
+			}
+			return;
+		}
+		throw new Error('La página de la cuenta no respondió.');
+	} finally {
+		browser.close();
+	}
+}
 
 export const openPage = open;
 

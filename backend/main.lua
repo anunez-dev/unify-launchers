@@ -5,7 +5,7 @@ local art = require("art")
 local reader = require("reader")
 local titles = require("titles")
 
-local STORES = { require("ubisoft"), require("epic") }
+local STORES = { require("ubisoft"), require("epic"), require("battlenet") }
 
 -- Apart, so that the ones already added can be taken away.
 local function split(games)
@@ -38,6 +38,8 @@ function get_libraries()
             games = games,
             hidden = hidden,
             general = store.general,
+            page_session = store.page_session,
+            note = library and library.note,
         }
     end
     return json.encode(result)
@@ -85,6 +87,14 @@ end
 ---@return string
 function sign_out(id)
     return answer(id, "sign_out")
+end
+
+---@ffi
+--- The website of that launcher no longer has the session
+---@param id string
+---@return string
+function expire(id)
+    return answer(id, "expire")
 end
 
 ---@ffi
@@ -165,7 +175,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.6.0")
+    logger:info("Bibliotecas 0.7.0")
     millennium.ready()
 end
 

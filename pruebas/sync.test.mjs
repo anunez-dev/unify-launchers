@@ -13,7 +13,7 @@ function fakeSteam() {
 		exists: (id) => apps.has(id),
 		async add(g) { if (s.addFails === g.key) throw new Error('fallo'); apps.set(++s.next, { title: g.title, options: g.options, art: 0 }); return s.next; },
 		async remove(id) { apps.delete(id); },
-		async setOptions(id, options) { apps.get(id).options = options; },
+		async setTarget(id, g) { apps.get(id).options = g.options; },
 		async setArt(id, g, images) { apps.get(id).art++; apps.get(id).images = images; return !s.artFails; },
 		key: false, level: 2, asked: [], hasArtKey: async () => s.key,
 		async findArt(games) { s.asked.push(games.length); if (s.findFails) throw new Error('red'); return Object.fromEntries(games.map((g) => [g.key, { level: s.level, images: { hero: [`${g.key}.jpg`] } }])); },

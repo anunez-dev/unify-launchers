@@ -1,6 +1,7 @@
 import { definePlugin, DialogButton, Field, TextField } from 'millennium';
 import { useEffect, useRef, useState } from 'react';
-import { askForCode, openPage } from './signin';
+import { SignedOut } from './account';
+import { askForCode, forgetSession, openPage, readGames } from './signin';
 import { account, steam, steamIsReady } from './steam';
 import { decode, removeAll, sync, type Library, type State } from './sync';
 
@@ -59,10 +60,25 @@ interface Answer {
 
 const answer = (value: unknown) => decode<Answer>(value, { ok: false, problem: 'El plugin no respondió.' });
 
-function describe({ problem, available, signed_in, games = [] }: Library): string {
+/** Launchers whose list is in a website: it is read again without showing anything. Returns the problems. */
+async function updateFromPages(libraries: Library[]): Promise<string[]> {
+	const problems: string[] = [];
+	for (const { id, name } of libraries.filter((library) => library.page_session && library.signed_in)) {
+		try {
+			const { ok, problem } = answer(await backend.sign_in(id, await readGames(true)));
+			if (!ok) problems.push(problem!);
+		} catch (error) {
+			if (error instanceof SignedOut) await backend.expire(id);
+			problems.push(error instanceof SignedOut ? `La sesión de ${name} ha caducado. Vuelve a iniciar sesión.` : `${name}: ${message(error)}`);
+		}
+	}
+	return problems;
+}
+
+function describe({ problem, available, signed_in, note, games = [] }: Library): string {
 	if (problem) return problem;
 	if (!available) return 'No está instalado';
-	const count = `${games.length} juegos, ${games.filter((game) => game.installed).length} instalados`;
+	const count = [`${games.length} juegos, ${games.filter((game) => game.installed).length} instalados`, note].filter(Boolean).join('. ');
 	if (signed_in !== false) return count;
 	return games.length ? `${count}. Sesión caducada` : 'Sin sesión iniciada';
 }
@@ -104,6 +120,7 @@ const Content = () => {
 			withState(async (state, save) => {
 				setStatus('Leyendo las bibliotecas…');
 				const { problems = [] } = answer(await backend.update_libraries());
+				problems.push(...(await updateFromPages(await readLibraries())));
 				const found = await readLibraries();
 				setLibraries(found);
 				const result = await sync(found, state, steam, save, { add: true, onProgress: setStatus });
@@ -120,7 +137,9 @@ const Content = () => {
 			setStatus(`Inicia sesión en ${library.name} en la ventana que se abre.`);
 			let code: string;
 			try {
-				code = await askForCode(library.sign_in_url!, library.code_url!, () => cancelled.current);
+				code = library.page_session
+					? await readGames(false, () => cancelled.current)
+					: await askForCode(library.sign_in_url!, library.code_url!, () => cancelled.current);
 			} finally {
 				setWaiting('');
 			}
@@ -134,7 +153,9 @@ const Content = () => {
 	const signOut = (library: Library) =>
 		run(async () => {
 			const { ok, problem } = answer(await backend.sign_out(library.id));
+			const forgotten = !library.page_session || (await forgetSession().then(() => true, () => false));
 			await refresh();
+			if (ok && !forgotten) return `Lista de ${library.name} borrada, pero su web puede seguir con la sesión abierta en el navegador de Steam.`;
 			return ok ? `Sesión de ${library.name} cerrada. Sus juegos siguen en Steam hasta que pulses Quitar.` : problem!;
 		});
 

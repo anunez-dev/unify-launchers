@@ -26,6 +26,9 @@ export interface Library {
 	hidden?: string[];
 	/** It sells games of other companies, so their own launchers go before it. */
 	general?: boolean;
+	/** The list is read in the launcher's website, where the session stays. */
+	page_session?: boolean;
+	note?: string;
 }
 
 /** For each picture, where to look for it, the best place first. */
@@ -56,7 +59,8 @@ export interface Steam {
 	owned(): Promise<string[]>;
 	add(game: Game): Promise<number>;
 	remove(appid: number): Promise<void>;
-	setOptions(appid: number, options: string): Promise<void>;
+	/** Another program or other options for the same shortcut. */
+	setTarget(appid: number, game: Game): Promise<void>;
 	hasArtKey(): Promise<boolean>;
 	/** Pictures for those games, by key. */
 	findArt(games: Game[]): Promise<Record<string, Found>>;
@@ -164,7 +168,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			if (!entry.appid) continue;
 			owner.set(game.same, library.id);
 			if (entry.options !== game.options) {
-				await steam.setOptions(entry.appid, game.options);
+				await steam.setTarget(entry.appid, game);
 				entry.options = game.options;
 				await save(state);
 				result.updated++;
