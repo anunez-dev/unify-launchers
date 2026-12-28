@@ -1,4 +1,4 @@
--- Names of games: what is not a game, and when two names are the same one.
+-- Names of games: what is not a game, and the words to compare them with.
 local M = {}
 
 local LETTERS = {
@@ -36,32 +36,6 @@ function M.loose_key(title)
         if start then return (key:sub(1, start - 1):gsub(" the$", "")) end
     end
     return key
-end
-
--- What may follow the name of a game and still be the same one. In order: the longer ones go first.
-local VERSIONS = {
-    " edicion .*$", " game of the year edition$", " game of the year$", " goty edition$", " goty$", " spacers choice edition$", " 20 year celebration$",
-    " [^ ]+ edition$", " edition$", " directors cut$", " re elected$", " a post nuclear role playing game$",
-    " remastered$", " remaster$", " remasterizado$", " remasterizada$", " redux$", " enhanced$", " reloaded$", " legacy$", " classic$", " hd$", " the$",
-}
--- What some shops put before the name.
-local OWNERS = { "^tom clancys ", "^sid meiers ", "^marvels ", "^the " }
-local ALIASES = { ["watch dogs legion legion of the dead"] = "watch dogs legion of the dead" }
-
--- Two games of different launchers with the same one are repeated, even if one is a newer version of the other.
--- Numbers and subtitles always count: they are what tells the games of a series apart.
-function M.same_key(title)
-    local key = M.key(title)
-    key = ALIASES[key] or key
-    -- These were made again from nothing: they are another game with the same name.
-    if key == "mafia definitive edition" or key:find("^grand theft auto .*definitive edition$") then return (key:gsub(" ", "")) end
-    local before
-    repeat
-        before = key
-        for _, version in ipairs(VERSIONS) do key = key:gsub(version, "") end
-    until key == before
-    for _, owner in ipairs(OWNERS) do key = key:gsub(owner, "") end
-    return (key:gsub(" the ", " "):gsub(" and ", " "):gsub(" ", ""))
 end
 
 local NOT_GAMES = {

@@ -55,12 +55,6 @@ def main(star):
         icon = e.lua('save_icon', '4294967295', base64.b64encode(PNG).decode())['value']; assert open(icon, 'rb').read() == PNG and icon.endswith('4294967295.png')
         assert not e.lua('save_icon', '../x', base64.b64encode(PNG).decode())['value'] and not e.lua('save_icon', '5', 'aG9sYQ==')['value']; e.lua('remove_icon', '4294967295'); assert not os.path.exists(icon)
         assert base64.b64decode(e.lua('download_image', 'https://cdn2.steamgriddb.com/a.png')['value']) == PNG and not e.lua('download_image', 'https://malo.com/a.png')['value'] and not e.lua('download_image', 'https://malo.com/https://cdn2.steamgriddb.com/a')['value']; print('iconos: correcto')
-        same = lambda *names: [k for k in e.do('same_keys', json.dumps(names))['keys']]
-        for group in (['BioShock Remastered', 'BioShock: Legacy Edition', 'BioShock'], ['Metro Exodus', 'Metro Exodus Enhanced Edition'], ['Borderlands GOTY Enhanced', 'Borderlands: Game of the Year Edition'], ['Killing Floor 2', 'KillingFloor 2'],
-                      ['Grand Theft Auto V', 'Grand Theft Auto V Legacy', 'Grand Theft Auto 5 Enhanced'], ['Dragon Age: Inquisition - Edición Juego del año', 'Dragon Age™: Inquisition'], ["Sid Meier’s Civilization® VI", 'Civilization VI'], ['Mafia II (Classic)', 'Mafia II: Definitive Edition'],
-                      ['Fallout: A Post Nuclear Role Playing Game', 'Fallout'], ['Alan Wake', 'Alan Wake Remastered']): assert len(set(same(*group))) == 1, group
-        different = ['BioShock', 'BioShock 2', 'BioShock Infinite', 'Mafia', 'Mafia: Definitive Edition', 'Far Cry 3', 'Far Cry 3 Blood Dragon', 'Far Cry', 'Watch Dogs: Legion', 'Watch Dogs: Legion of the Dead', 'HITMAN', 'HITMAN 2', 'Grand Theft Auto: San Andreas', 'Grand Theft Auto: San Andreas – The Definitive Edition', "Tom Clancy's The Division", 'The Division 2', 'Alan Wake 2', "Alan Wake's American Nightmare"]
-        assert len(set(same(*different))) == len(different); assert all(same('The Edition', 'Legacy', 'Redux', 'HD')); print('nombres parecidos: correcto')
         assert 'buena1' not in json.dumps(e.logs) and e.do('save_art_key', '')['ok'] and not os.path.exists(secret); print('todo correcto')
     finally: e.close(); shutil.rmtree(folder)
 

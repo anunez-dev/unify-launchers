@@ -41,7 +41,7 @@ def main():
         for n in ('gta5_dev_1175', 'gta5_gen9_dev_1176', 'gta5_gen9_dev_1179', 'rdr2_1133', 'rdr2_sp_rgl_dev_12', 'rdr2_rdo_3', 'launcher_dev_1180', 'launcher_1332', 'gtasa_dev_1', 'gtasaunreal_dev_1', 'mp3_dev_1', 'gta3_dev_1', 'gta4_1', 'gta6_dev_9', 'gtatrilogy_1'): make('Rockstar Games', 'Launcher', f'manifest_{n}.xml')
         for n in ('settings_user.dat', 'manifest_bully_dev_1.xml.tmp', 'manifest_.xml', 'xmanifest_bully_dev_1.xml', 'dxdiag.txt'): make('Rockstar Games', 'Launcher', n)
         lib = e.rockstar(); by = lib['by']; assert set(by) == {'gta5', 'gta5_gen9', 'rdr2', 'gtasa', 'gtasaunreal', 'mp3', 'gta3', 'gta4'}, set(by); assert lib['note'] == 'Sin reconocer: gta6', lib['note']
-        assert all(not g['installed'] and g['exe'] == f'"{app}"' and g['folder'] == f'"{folder}\\rgl"' and g['options'] == f'-enableFullMode -install={k}' for k, g in by.items()); assert by['gta5']['same'] == by['gta5_gen9']['same'] and by['gtasa']['same'] != by['gtasaunreal']['same']; print('lista del equipo: correcto')
+        assert all(not g['installed'] and g['exe'] == f'"{app}"' and g['folder'] == f'"{folder}\\rgl"' and g['options'] == f'-enableFullMode -install={k}' for k, g in by.items()); print('lista del equipo: correcto')
 
         legacy, gen9, sa, red, trilogy, three, steam = (make(*p) for p in (('j', 'GTA V', 'PlayGTAV.exe'), ('j', 'GTA V Enhanced', 'PlayGTAV.exe'), ('j', 'sa', 'dentro', 'gta_sa.exe'), ('j', 'rdr', 'RDR2.exe'), ('j', 'sade', 'Gameface', 'Binaries', 'Win64', 'SanAndreas.exe'), ('j', 'mp3', 'otro.exe'), ('steamapps', 'common', 'GTAIV', 'PlayGTAIV.exe')))
         make('j', 'GTA V', '@commandline.txt'); j = folder + '\\j\\'

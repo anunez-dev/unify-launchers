@@ -32,7 +32,7 @@ def main(star):
         data = dict(games=[dict(id=title(c), name='x') for c in ('S1', 'WTCG', 'WoW', 'WoW', 'Pro', 'DST2', 'D3', 'OSI')] + [dict(id=title('NEWG'), name='Juego\u00a0Nuevo™'), dict(id=title('NADA')), dict(id=-1, name='a'), dict(id=1.5, name='b'), dict(id='1', name='c'), dict(id=2 ** 40, name='d'), 7, dict(id=0x226578, name='malo')],
                     classics=[dict(name='Diablo® II'), dict(name='Warcraft® III: The Frozen Throne®'), dict(name='The Lost Vikings'), dict(), 3])
         r = e.do('sign_in', 'battlenet', json.dumps(data)); assert r['ok'], r; lib = e.bnet(); by = lib['by']; assert lib['signed_in'] and set(by) == {'S1', 'WTCG', 'WoW', 'WoWC', 'Pro', 'D3', 'OSI', 'NEWG', 'd2', 'w3tft', 'The Lost Vikings'}, set(by)
-        assert by['NEWG']['title'] == 'Juego Nuevo' and by['Pro']['same'] == 'overwatch'; print('lista de la cuenta: correcto')
+        assert by['NEWG']['title'] == 'Juego Nuevo'; print('lista de la cuenta: correcto')
         assert all(not g['installed'] and g['exe'].lower() == '"c:\\windows\\explorer.exe"' and g['options'].startswith('"https://www.blizzard.com/') for g in by.values()) and by['d2']['options'].endswith('id=d2"'); print('sin Battle.net: correcto')
 
         bnet, games = folder + '\\Bnet', folder + '\\Juegos'
