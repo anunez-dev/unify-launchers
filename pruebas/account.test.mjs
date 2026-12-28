@@ -38,8 +38,8 @@ test('de la respuesta solo salen los juegos', async () => {
 	answers['/api/classic-games'] = {}; await assert.rejects(run(200), /desconocida/);
 });
 test('EA: reconoce sus páginas y saca solo el permiso', async () => {
-	assert.ok(EA.isAccount(EA.url) && EA.isAccount(EA.quietUrl) && EA.isSignIn('https://signin.ea.com/p/juno/login?x=https%3A%2F%2Faccounts.ea.com%2Fconnect%2Fauth'));
-	for (const url of ['https://accounts.ea.com.malo.com/connect/auth', 'https://signin.ea.com/p/juno/login?u=https://accounts.ea.com/connect/auth', 'http://accounts.ea.com/connect/auth', 'https://www.ea.com/']) assert.ok(!EA.isAccount(url), url);
+	assert.ok(!EA.isAccount(EA.url) && EA.isAccount(EA.quietUrl) && EA.isSignIn('https://signin.ea.com/p/juno/login?x=https%3A%2F%2Faccounts.ea.com%2Fconnect%2Fauth'));
+	for (const url of ['https://accounts.ea.com.malo.com/connect/auth?client_id=ORIGIN_JS_SDK', 'https://signin.ea.com/p/juno/login?u=https://accounts.ea.com/connect/auth', 'http://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK', 'https://accounts.ea.com/connect/auth?client_id=EADOTCOM-WEB-SERVER&response_type=code', 'https://www.ea.com/']) assert.ok(!EA.isAccount(url), url);
 	const run = (answer) => new Function('fetch', `return ${EA.script}`)(async (url) => { assert.equal(url, EA.quietUrl); return { status: 200, json: async () => answer }; });
 	assert.equal(await run({ access_token: 'abc', expires_in: '3599' }), 'abc'); await assert.rejects(run({ error: 'login_required' }), /login_required/);
 });
@@ -47,4 +47,18 @@ test('EA: oculta y sin sesión, lo dice enseguida; a la vista, espera', async ()
 	const site = { ...BATTLENET, quietUrl: 'https://account.battle.net/quieto', over: /login_required/ };
 	const b = fake([ACCOUNT], async () => { throw new Error('Error: login_required'); }); await assert.rejects(readAccount(b, site, { hidden: true }), SignedOut); assert.equal(b.ran, 1); assert.deepEqual(b.opened, [[site.quietUrl, true]]);
 	const c = fake([ACCOUNT, SIGN_IN, ACCOUNT], async (n) => { if (n < 2) throw new Error('login_required'); return 'ok'; }); assert.equal(await readAccount(c, site, { hidden: false }), 'ok'); assert.deepEqual(c.opened, [[site.url, false]]);
+});
+test('EA: se entra por su web y de ahí se pasa al permiso', async () => {
+	for (const url of ['https://www.ea.com/', 'https://www.ea.com/es-es', 'https://www.ea.com/news/login-rewards', 'https://www.ea.com/?x=/login', 'https://myaccount.ea.com/cp-ui/aboutme/index']) assert.ok(EA.isLanding(url), url);
+	assert.ok(EA.isLanding(EA.url));
+	for (const url of ['https://myaccount.ea.com/am/callback/authorization?code=abc', 'https://www.ea.com/login_check?code=abc', 'https://www.ea.com/es-es/login?x=1', 'https://www.ea.com/es-es/login/', 'https://signin.ea.com/p/juno/login', EA.quietUrl, 'https://www.ea.com.malo.com/', 'http://www.ea.com/']) assert.ok(!EA.isLanding(url), url);
+	const LOGIN = 'https://signin.ea.com/p/juno/login?fid=secreto', HOME = 'https://myaccount.ea.com/am/ui/account-information';
+	// A browser that goes where it is told two seconds later.
+	const make = (path, valid) => { const b = { second: -1, at: 0, path, opened: [], moves: [], next: null, open: async (url, hidden) => void b.opened.push([url, hidden]), close: () => (b.closed = true), isOpen: () => b.second < 100,
+		list: async () => { if (b.next && b.second >= b.next[0]) { b.path = b.next[1]; b.at = 0; b.next = null; if (b.path[0] === LOGIN) valid.now = true; } return [{ id: 'p', url: b.path[Math.min(b.at++, b.path.length - 1)] }]; }, wait: async () => void b.second++,
+		run: async (id, script) => { const to = /^location\.replace\("(.*)"\)$/.exec(script)?.[1]; if (to) { b.moves.push(to); b.next = [b.second + 2, to === EA.url ? [LOGIN, LOGIN, HOME] : [to]]; return; } if (!valid.now) throw new Error('Error: login_required'); return 'permiso'; } }; return b; };
+	const b = make([EA.url, EA.url, LOGIN, LOGIN, EA.url, 'https://myaccount.ea.com/am/callback/authorization?code=x', HOME], { now: true }); assert.equal(await readAccount(b, EA, { hidden: false }), 'permiso'); assert.deepEqual(b.opened, [[EA.url, false]]); assert.deepEqual(b.moves, [EA.quietUrl]); assert.ok(b.closed);
+	const c = make([HOME], { now: false }); assert.equal(await readAccount(c, EA, { hidden: false }), 'permiso'); assert.deepEqual(c.moves, [EA.quietUrl, EA.url, EA.quietUrl]);
+	const d = make([HOME], {}); d.run = async (id, script) => void d.moves.push(script); await assert.rejects(readAccount(d, EA, { hidden: false }), /se cerró/); assert.equal(d.moves.length, 6, 'no da vueltas sin fin');
+	const e = make([EA.quietUrl], { now: false }); await assert.rejects(readAccount(e, EA, { hidden: true }), SignedOut); assert.deepEqual(e.opened, [[EA.quietUrl, true]]); assert.equal(e.moves.length, 0);
 });

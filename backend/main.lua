@@ -175,7 +175,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.8.0")
+    logger:info("Bibliotecas 0.8.1")
     millennium.ready()
 end
 

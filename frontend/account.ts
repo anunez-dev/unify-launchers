@@ -20,6 +20,8 @@ export interface Site {
 	/** Is this a page of the account, with the session already open? */
 	isAccount(url: string): boolean;
 	isSignIn(url: string): boolean;
+	/** Where the website leaves the person after signing in, if that is not a page of the account: from there it goes to quietUrl. */
+	isLanding?(url: string): boolean;
 	script: string;
 	/** What the script fails with when the session is over. */
 	over?: RegExp;
@@ -48,16 +50,19 @@ export const BATTLENET: Site = {
 	})()`,
 };
 
-// EA's page for its own websites. With "nucleus:rest" it answers with a pass of a few hours instead of going to another page.
-const EA_PASS = 'https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest';
+// It answers with a pass of a few hours to whoever has signed in on EA's website. It must not be used to sign in: since 2026 EA
+// refuses that after the password, with "Service limitations apply".
+const EA_PASS = 'https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest&prompt=none';
 
 export const EA: Site = {
-	url: EA_PASS,
-	quietUrl: `${EA_PASS}&prompt=none`,
-	isAccount: (url) => /^https:\/\/accounts\.ea\.com\/connect\/auth\b/.test(url),
+	// The page of the account: EA itself sends from there to the sign-in that it uses at each time.
+	url: 'https://myaccount.ea.com/',
+	quietUrl: EA_PASS,
+	isAccount: (url) => /^https:\/\/accounts\.ea\.com\/connect\/auth\?([^#]*&)?client_id=ORIGIN_JS_SDK\b/.test(url),
 	isSignIn: (url) => /^https:\/\/signin\.ea\.com\//.test(url),
+	isLanding: (url) => /^https:\/\/(www|myaccount)\.ea\.com\/(?!([^?#]*\/)?(login|login_check|logout|callback)([/?#]|$))/.test(url),
 	script: `(async () => {
-		const response = await fetch('${EA_PASS}&prompt=none', { cache: 'no-store' });
+		const response = await fetch('${EA_PASS}', { cache: 'no-store' });
 		const answer = await response.json();
 		if (typeof answer.access_token !== 'string') throw new Error(answer.error || 'HTTP ' + response.status);
 		return answer.access_token;
@@ -72,6 +77,9 @@ export const SITES: Record<string, Site> = { battlenet: BATTLENET, ea: EA };
 const TEN_MINUTES = 600;
 const HALF_A_MINUTE = 30;
 const ON_SIGN_IN = 5;
+const TO_LOAD = 5;
+const SETTLED = 4;
+const MOVES = 6;
 
 /** Waits until the person has signed in. Hidden, nobody can: if the page asks for it, the session is over. */
 export async function readAccount(browser: Browser, site: Site, options: { hidden: boolean; cancelled?: () => boolean }): Promise<string> {
@@ -79,6 +87,10 @@ export async function readAccount(browser: Browser, site: Site, options: { hidde
 	let problem: unknown;
 	let last = '';
 	let asking = 0;
+	let moves = 0;
+	let moved = -TO_LOAD;
+	let landed = '';
+	let still = 0;
 	const failure = (text: string) => {
 		const details = [problem && `Motivo: ${problem instanceof Error ? problem.message : problem}.`, last && `Última página: ${last}`];
 		return new Error([text, ...details].filter(Boolean).join(' '));
@@ -96,8 +108,16 @@ export async function readAccount(browser: Browser, site: Site, options: { hidde
 			}
 			const account = pages.find(({ url }) => site.isAccount(url));
 			const signIn = pages.find(({ url }) => site.isSignIn(url));
+			const landing = pages.find(({ url }) => site.isLanding?.(url));
+			const move = async (id: string, url: string) => {
+				// The page takes a while to change, and it must not go round for ever.
+				if (moves >= MOVES || second - moved < TO_LOAD) return;
+				moves++;
+				moved = second;
+				await browser.run(id, `location.replace(${JSON.stringify(url)})`).catch(() => {});
+			};
 			// Without what follows "?", which may be secret.
-			last = (account ?? signIn)?.url.split(/[?#]/)[0] ?? last;
+			last = (account ?? signIn ?? landing)?.url.split(/[?#]/)[0] ?? last;
 			if (account) {
 				try {
 					const answer = await browser.run(account.id, site.script);
@@ -105,9 +125,16 @@ export async function readAccount(browser: Browser, site: Site, options: { hidde
 				} catch (error) {
 					// The page may still be loading.
 					problem = error;
-					if (hidden && site.over?.test(error instanceof Error ? error.message : String(error))) throw new SignedOut('sesión caducada');
+					if (site.over?.test(error instanceof Error ? error.message : String(error))) {
+						if (hidden) throw new SignedOut('sesión caducada');
+						await move(account.id, site.url);
+					}
 				}
 			}
+			// Until the person signs in, that page may only be on its way to another one.
+			still = landing && landing.url === landed ? still + 1 : 1;
+			landed = landing?.url ?? '';
+			if (landing && !account && site.quietUrl && !hidden && still >= SETTLED) await move(landing.id, site.quietUrl);
 			asking = signIn && !account ? asking + 1 : 0;
 			if (hidden && asking >= ON_SIGN_IN) throw new SignedOut('sesión caducada');
 			if (!hidden && !browser.isOpen()) throw failure('La ventana de inicio de sesión se cerró antes de terminar.');
