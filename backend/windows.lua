@@ -12,6 +12,7 @@ typedef struct {
     uint32_t cbAAD; uint64_t cbData; uint32_t dwFlags;
 } BIB_AUTH_INFO;
 int32_t RegGetValueA(void *key, const char *subkey, const char *value, uint32_t flags, uint32_t *type, void *data, uint32_t *size);
+int CryptProtectData(BIB_BLOB *in, const uint16_t *description, void *entropy, void *reserved, void *prompt, uint32_t flags, BIB_BLOB *out);
 int CryptUnprotectData(BIB_BLOB *in, void *description, void *entropy, void *reserved, void *prompt, uint32_t flags, BIB_BLOB *out);
 void *LocalFree(void *memory);
 int32_t BCryptOpenAlgorithmProvider(void **algorithm, const uint16_t *id, const uint16_t *implementation, uint32_t flags);
@@ -24,13 +25,15 @@ int32_t BCryptCloseAlgorithmProvider(void *algorithm, uint32_t flags);
 
 local advapi32, crypt32, bcrypt = ffi.load("advapi32"), ffi.load("crypt32"), ffi.load("bcrypt")
 local HKEY_LOCAL_MACHINE = ffi.cast("void *", ffi.cast("intptr_t", ffi.cast("int32_t", 0x80000002)))
+local HKEY_CLASSES_ROOT = ffi.cast("void *", ffi.cast("intptr_t", ffi.cast("int32_t", 0x80000000)))
 local RRF_RT_REG_SZ, UI_FORBIDDEN = 2, 1
 
 local M = {}
 
-function M.registry_string(subkey, value)
+-- "classes" looks among the programs that open each kind of link. A nil value is the default one.
+function M.registry_string(subkey, value, classes)
     local buffer, size = ffi.new("char[2048]"), ffi.new("uint32_t[1]", 2048)
-    if advapi32.RegGetValueA(HKEY_LOCAL_MACHINE, subkey, value, RRF_RT_REG_SZ, nil, buffer, size) ~= 0 then return nil end
+    if advapi32.RegGetValueA(classes and HKEY_CLASSES_ROOT or HKEY_LOCAL_MACHINE, subkey, value, RRF_RT_REG_SZ, nil, buffer, size) ~= 0 then return nil end
     local text = ffi.string(buffer)
     return text ~= "" and text or nil
 end
@@ -48,16 +51,21 @@ local function wide(text)
     return out, (#text + 1) * 2
 end
 
--- Only for the current Windows user. Returns nil if the key belongs to somebody else.
-function M.unprotect(secret)
+local function convert(call, data)
     local input, output = ffi.new("BIB_BLOB"), ffi.new("BIB_BLOB")
-    local buffer = bytes(secret)
-    input.size, input.data = #secret, buffer
-    if crypt32.CryptUnprotectData(input, nil, nil, nil, nil, UI_FORBIDDEN, output) == 0 then return nil end
-    local key = ffi.string(output.data, output.size)
+    local buffer = bytes(data)
+    input.size, input.data = #data, buffer
+    if call(input, nil, nil, nil, nil, UI_FORBIDDEN, output) == 0 then return nil end
+    local result = ffi.string(output.data, output.size)
     ffi.C.LocalFree(output.data)
-    return key
+    return result
 end
+
+-- Only this Windows user can undo it.
+function M.protect(data) return convert(crypt32.CryptProtectData, data) end
+
+-- Returns nil if the secret belongs to another user.
+function M.unprotect(secret) return convert(crypt32.CryptUnprotectData, secret) end
 
 function M.aes_gcm_decrypt(key, nonce, tag, data)
     local algorithm, handle = ffi.new("void *[1]"), ffi.new("void *[1]")

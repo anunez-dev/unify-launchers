@@ -1,10 +1,10 @@
 # Copia el plugin a Millennium y guarda antes los accesos actuales de Steam. No cambia nada mas.
-# Con -Quitar borra el plugin (antes, usa su boton Quitar para retirar los juegos).
+# Con -Quitar borra el plugin y la sesion de Epic guardada (antes, usa su boton Quitar para retirar los juegos).
 param([switch]$Quitar)
 $ErrorActionPreference = 'Stop'
 $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath.Replace('/', '\')
 $target = Join-Path $steam 'millennium\plugins\bibliotecas.star'
-if ($Quitar) { if (Test-Path $target) { Remove-Item $target }; 'Plugin quitado. Reinicia Steam.'; return }
+if ($Quitar) { $target, (Join-Path $steam 'millennium\config\bibliotecas-epic.dat') | Where-Object { Test-Path $_ } | Remove-Item; 'Plugin quitado. Reinicia Steam.'; return }
 if (-not (Test-Path (Split-Path $target))) { throw 'No se encuentra Millennium.' }
 $backup = Join-Path $PSScriptRoot ('copia-accesos\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 Get-ChildItem (Join-Path $steam 'userdata\*\config\shortcuts.vdf') -ErrorAction SilentlyContinue | ForEach-Object {

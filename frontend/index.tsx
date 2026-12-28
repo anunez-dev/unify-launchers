@@ -1,5 +1,6 @@
 import { definePlugin, DialogButton, Field } from 'millennium';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { askForCode, openPage } from './signin';
 import { account, steam, steamIsReady } from './steam';
 import { decode, removeAll, sync, type Library, type State } from './sync';
 
@@ -48,12 +49,32 @@ async function followChanges() {
 	}
 }
 
+/** What the backend answers when it is asked to do something. */
+interface Answer {
+	ok: boolean;
+	problem?: string;
+	problems?: string[];
+	url?: string;
+}
+
+const answer = (value: unknown) => decode<Answer>(value, { ok: false, problem: 'El plugin no respondió.' });
+
+function describe({ problem, available, signed_in, games = [] }: Library): string {
+	if (problem) return problem;
+	if (!available) return 'No está instalado';
+	const count = `${games.length} juegos, ${games.filter((game) => game.installed).length} instalados`;
+	if (signed_in !== false) return count;
+	return games.length ? `${count}. Sesión caducada` : 'Sin sesión iniciada';
+}
+
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const Content = () => {
 	const [libraries, setLibraries] = useState<Library[]>([]);
 	const [status, setStatus] = useState('');
 	const [working, setWorking] = useState(false);
+	const [waiting, setWaiting] = useState('');
+	const cancelled = useRef(false);
 
 	const refresh = () => readLibraries().then(setLibraries, (error) => {
 			console.error('Bibliotecas:', error);
@@ -75,21 +96,56 @@ const Content = () => {
 	const update = () =>
 		run(() =>
 			withState(async (state, save) => {
+				setStatus('Leyendo las bibliotecas…');
+				const { problems = [] } = answer(await backend.update_libraries());
 				const found = await readLibraries();
 				setLibraries(found);
 				const result = await sync(found, state, steam, save, { add: true, onProgress: setStatus });
-				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...result.problems].join(' ');
+				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...problems, ...result.problems].join(' ');
 			}),
 		);
+
+	const signIn = (library: Library) =>
+		run(async () => {
+			cancelled.current = false;
+			setWaiting(library.id);
+			setStatus(`Inicia sesión en ${library.name} en la ventana principal de Steam.`);
+			let code: string;
+			try {
+				code = await askForCode(library.sign_in_url!, library.code_url!, () => cancelled.current);
+			} finally {
+				setWaiting('');
+			}
+			const { ok, problem, url } = answer(await backend.sign_in(library.id, code));
+			if (url) openPage(url);
+			if (!ok) return `${problem}${url ? ' Hazlo en la ventana de Steam y vuelve a iniciar sesión aquí.' : ''}`;
+			await refresh();
+			return `Sesión de ${library.name} iniciada. Pulsa Actualizar para añadir sus juegos.`;
+		});
+
+	const signOut = (library: Library) =>
+		run(async () => {
+			const { ok, problem } = answer(await backend.sign_out(library.id));
+			await refresh();
+			return ok ? `Sesión de ${library.name} cerrada. Sus juegos siguen en Steam hasta que pulses Quitar.` : problem!;
+		});
 
 	const clear = () => run(() => withState(async (state, save) => `${await removeAll(state, steam, save)} juegos quitados.`));
 
 	return (
 		<>
 			{libraries.map((library) => {
-				const games = library.games ?? [];
-				const text = library.problem ?? (library.available ? `${games.length} juegos, ${games.filter((game) => game.installed).length} instalados` : 'No está instalado');
-				return <Field key={library.id} label={library.name} description={text} />;
+				const account = library.available && library.sign_in_url;
+				return (
+					<Field key={library.id} label={library.name} description={describe(library)}>
+						{account && waiting === library.id && <DialogButton onClick={() => (cancelled.current = true)}>Cancelar</DialogButton>}
+						{account && waiting !== library.id && (
+							<DialogButton disabled={working} onClick={() => (library.signed_in ? signOut(library) : signIn(library))}>
+								{library.signed_in ? 'Cerrar sesión' : 'Iniciar sesión'}
+							</DialogButton>
+						)}
+					</Field>
+				);
 			})}
 			<Field label="Añadir a la biblioteca" description="Los juegos borrados a mano no vuelven a añadirse.">
 				<DialogButton disabled={working} onClick={update}>

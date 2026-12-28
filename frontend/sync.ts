@@ -15,6 +15,10 @@ export interface Library {
 	name: string;
 	available: boolean;
 	problem?: string;
+	/** Only for the launchers that need an account. */
+	signed_in?: boolean;
+	sign_in_url?: string;
+	code_url?: string;
 	games?: Game[];
 }
 
@@ -51,6 +55,8 @@ export function decode<T>(value: unknown, empty: T): T {
 	return (value ?? empty) as T;
 }
 
+const ART_AT_ONCE = 4;
+
 type Save = (state: State) => Promise<void>;
 
 /** All our shortcuts gone at once is a library that is still loading, not a person deleting them one by one. */
@@ -65,6 +71,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 		result.problems.push('Steam aún no ha cargado los juegos añadidos. Inténtalo de nuevo en un momento.');
 		return result;
 	}
+	const withoutArt: [Entry, Game][] = [];
 	for (const library of libraries) {
 		if (library.problem) result.problems.push(library.problem);
 		const games = library.games ?? [];
@@ -100,10 +107,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 				await save(state);
 				result.updated++;
 			}
-			if (!entry.art && options.add) {
-				entry.art = await steam.setArt(entry.appid, game).catch(() => false);
-				if (entry.art) await save(state);
-			}
+			if (!entry.art && options.add) withoutArt.push([entry, game]);
 		}
 		if (fresh.length) {
 			await steam.collect(library.name, fresh).catch((error) => {
@@ -111,6 +115,21 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			});
 		}
 	}
+
+	// Pictures at the end and several at once: with hundreds of games they take minutes.
+	let done = 0;
+	let saving = Promise.resolve();
+	const total = withoutArt.length;
+	const paint = async () => {
+		for (let next = withoutArt.shift(); next; next = withoutArt.shift()) {
+			const [entry, game] = next;
+			entry.art = await steam.setArt(entry.appid!, game).catch(() => false);
+			options.onProgress?.(`Imágenes: ${++done} de ${total}`);
+			// One save after another, so that an older list never overwrites a newer one.
+			if (entry.art) await (saving = saving.then(() => save(state)));
+		}
+	};
+	await Promise.all(Array.from({ length: ART_AT_ONCE }, paint));
 	return result;
 }
 

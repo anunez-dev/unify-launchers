@@ -81,3 +81,9 @@ test('Quitar respeta los accesos del usuario', async () => {
 	assert.equal(await removeAll(state, s, s.save), 2); assert.deepEqual([...s.apps.keys()], [1]); assert.deepEqual(s.saved, {});
 	assert.equal((await s.sync([game(1), game(2)], state)).added, 2);
 });
+test('las imágenes van después de los accesos, varias a la vez, y todas quedan guardadas', async () => {
+	const s = fakeSteam(), state = {}, games = Array.from({ length: 20 }, (_, i) => game(i)); let now = 0, most = 0, appsAtFirst = 0;
+	s.setArt = async () => { appsAtFirst ||= s.apps.size; most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 2)); now--; return true; };
+	const save = s.save; s.save = async (st) => { const copy = structuredClone(st); await new Promise((r) => setTimeout(r, Math.random() * 3)); await save(copy); };
+	await s.sync(games, state); assert.equal(most, 4); assert.equal(appsAtFirst, 21); assert.ok(Object.values(s.saved).every((e) => e.art));
+});

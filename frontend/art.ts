@@ -28,6 +28,7 @@ export async function framed(url: string, width: number, height: number, cut = f
 		context.filter = 'none';
 	}
 	draw(context, image, cut ? fill : fit);
+	image.close();
 	return base64(canvas, 'image/jpeg');
 }
 
@@ -37,5 +38,6 @@ export async function plain(url: string): Promise<string> {
 	canvas.width = image.width;
 	canvas.height = image.height;
 	draw(canvas.getContext('2d')!, image, 1);
+	image.close();
 	return base64(canvas, 'image/png');
 }
