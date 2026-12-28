@@ -1,4 +1,4 @@
-import { definePlugin, DialogButton, Field } from 'millennium';
+import { definePlugin, DialogButton, Field, TextField } from 'millennium';
 import { useEffect, useRef, useState } from 'react';
 import { askForCode, openPage } from './signin';
 import { account, steam, steamIsReady } from './steam';
@@ -74,13 +74,18 @@ const Content = () => {
 	const [status, setStatus] = useState('');
 	const [working, setWorking] = useState(false);
 	const [waiting, setWaiting] = useState('');
+	const [hasKey, setHasKey] = useState(false);
+	const [key, setKey] = useState('');
 	const cancelled = useRef(false);
 
 	const refresh = () => readLibraries().then(setLibraries, (error) => {
 			console.error('Bibliotecas:', error);
 			setStatus(message(error));
 		});
-	useEffect(() => void refresh(), []);
+	useEffect(() => {
+		refresh();
+		steam.hasArtKey().then(setHasKey, console.error);
+	}, []);
 
 	const run = async (work: () => Promise<string>) => {
 		setWorking(true);
@@ -101,7 +106,8 @@ const Content = () => {
 				const found = await readLibraries();
 				setLibraries(found);
 				const result = await sync(found, state, steam, save, { add: true, onProgress: setStatus });
-				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...problems, ...result.problems].join(' ');
+				const removed = result.removed ? [`${result.removed} que no son juegos, quitados.`] : [];
+				return [`${result.added} añadidos, ${result.updated} actualizados.`, ...removed, ...problems, ...result.problems].join(' ');
 			}),
 		);
 
@@ -130,6 +136,15 @@ const Content = () => {
 			return ok ? `Sesión de ${library.name} cerrada. Sus juegos siguen en Steam hasta que pulses Quitar.` : problem!;
 		});
 
+	const saveKey = (text: string) =>
+		run(async () => {
+			const { ok, problem } = answer(await backend.save_art_key(text.trim()));
+			if (!ok) return problem!;
+			setKey('');
+			setHasKey(await steam.hasArtKey());
+			return text ? 'Clave guardada. Pulsa Actualizar para buscar las imágenes que faltan.' : 'Clave quitada.';
+		});
+
 	const clear = () => run(() => withState(async (state, save) => `${await removeAll(state, steam, save)} juegos quitados.`));
 
 	return (
@@ -153,6 +168,23 @@ const Content = () => {
 				</DialogButton>
 			</Field>
 			{status && <Field label={status} />}
+			<Field
+				label="SteamGridDB"
+				description={hasKey ? 'Clave guardada. Completa las imágenes que Steam no tiene.' : 'Opcional: con tu clave gratuita se completan las imágenes que Steam no tiene. Se crea en steamgriddb.com, Preferences, API.'}
+			>
+				{hasKey ? (
+					<DialogButton disabled={working} onClick={() => saveKey('')}>
+						Quitar clave
+					</DialogButton>
+				) : (
+					<>
+						<TextField bIsPassword value={key} onChange={(event) => setKey(event.target.value)} />
+						<DialogButton disabled={working || !key.trim()} onClick={() => saveKey(key)}>
+							Guardar
+						</DialogButton>
+					</>
+				)}
+			</Field>
 			<Field label="Quitar los juegos añadidos" description="Solo los que añadió este plugin. No desinstala nada.">
 				<DialogButton disabled={working} onClick={clear}>
 					Quitar

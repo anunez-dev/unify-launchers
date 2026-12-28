@@ -1,10 +1,20 @@
 // Launcher pictures come in other shapes than Steam's: they are centred over a blurred copy of themselves.
 
-async function load(url: string): Promise<ImageBitmap> {
-	const response = await fetch(url);
+async function read(url: string): Promise<Blob> {
+	let response: Response;
+	try {
+		response = await fetch(url);
+	} catch {
+		// Some sites do not let a page read their pictures: the backend can.
+		const data = await backend.download_image(url);
+		if (!data) throw new Error('no disponible');
+		return new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]);
+	}
 	if (!response.ok) throw new Error(`HTTP ${response.status}`);
-	return createImageBitmap(await response.blob());
+	return response.blob();
 }
+
+const load = async (url: string) => createImageBitmap(await read(url));
 
 const base64 = (canvas: HTMLCanvasElement, type: string) => canvas.toDataURL(type, 0.9).split('base64,')[1];
 

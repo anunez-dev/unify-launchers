@@ -1,8 +1,19 @@
 local json = require("json")
 local logger = require("logger")
 local millennium = require("millennium")
+local art = require("art")
+local titles = require("titles")
 
 local STORES = { require("ubisoft"), require("epic") }
+
+-- Apart, so that the ones already added can be taken away.
+local function split(games)
+    local real, hidden = {}, {}
+    for _, game in ipairs(games) do
+        if titles.is_game(game.title) then real[#real + 1] = game else hidden[#hidden + 1] = game.key end
+    end
+    return #real > 0 and real or nil, #hidden > 0 and hidden or nil
+end
 
 ---@ffi
 --- Games of every launcher, as JSON
@@ -13,6 +24,7 @@ function get_libraries()
         local ok, library, problem = pcall(store.library)
         if not ok then library, problem = nil, "error interno: " .. tostring(library) end
         if problem then logger:error(problem) end
+        local games, hidden = split(library and library.games or {})
         result[#result + 1] = {
             id = store.id,
             name = store.name,
@@ -21,7 +33,8 @@ function get_libraries()
             signed_in = library and library.signed_in,
             sign_in_url = store.sign_in_url,
             code_url = store.code_url,
-            games = library and #library.games > 0 and library.games or nil,
+            games = games,
+            hidden = hidden,
         }
     end
     return json.encode(result)
@@ -73,6 +86,55 @@ function update_libraries()
 end
 
 ---@ffi
+--- Pictures for a few games at a time
+---@param games string JSON list of { key, title }
+---@return string
+function find_art(games)
+    local ok, found = pcall(art.find, json.decode(games))
+    if not ok then logger:error("Imágenes: " .. tostring(found)) end
+    return json.encode({ found = ok and next(found) and found or nil })
+end
+
+---@ffi
+--- A picture in base64, or nothing
+---@param url string
+---@return string
+function download_image(url)
+    return art.download(url) or ""
+end
+
+---@ffi
+---@param appid string
+---@param data string PNG in base64
+---@return string path of the file, or nothing
+function save_icon(appid, data)
+    return art.save_icon(appid, data) or ""
+end
+
+---@ffi
+---@param appid string
+---@return boolean
+function remove_icon(appid)
+    art.remove_icon(appid)
+    return true
+end
+
+---@ffi
+---@return boolean
+function has_art_key()
+    return art.has_key()
+end
+
+---@ffi
+--- An empty key takes it away
+---@param key string
+---@return string
+function save_art_key(key)
+    local problem = art.save_key(key)
+    return json.encode({ ok = problem == nil, problem = problem })
+end
+
+---@ffi
 --- Shortcuts created by this plugin, as saved by the frontend
 ---@return string
 function load_state()
@@ -90,7 +152,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.2.2")
+    logger:info("Bibliotecas 0.3.0")
     millennium.ready()
 end
 

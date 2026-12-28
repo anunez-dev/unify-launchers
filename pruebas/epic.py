@@ -17,7 +17,7 @@ def item(title, app, category='games', platform=('Windows',), **more):
 
 
 CATALOG = {'i1': item(' Zorro ', 'Eel'), 'i2': item('Ábaco', 'Two'), 'i3': item('Extra', 'Dlc', 'addons'), 'i4': item('Teléfono', 'Phone', platform=['Android']),
-           'i5': {**item('Pase', 'Pass'), 'mainGameItem': {'id': 'i1'}}, 'i6': item('beta', 'Mid'), **{f'x{n}': item(f'Juego {n:03}', f'App{n}') for n in range(120)}}
+           'i5': {**item('Pase', 'Pass'), 'mainGameItem': {'id': 'i1'}}, 'i6': item('Medio', 'Mid'), 'i7': item('Zorro Soundtrack', 'Ost'), **{f'x{n}': item(f'Juego {n:03}', f'App{n}') for n in range(120)}}
 RECORDS = [dict(namespace='n', catalogItemId=i, appName=c['releaseInfo'][0]['appId'], sandboxType='PUBLIC') for i, c in CATALOG.items()]
 RECORDS += [dict(namespace='ue', catalogItemId='i1', appName='Motor'), dict(namespace='n', catalogItemId='i1', appName='Eel'), dict(namespace='n', catalogItemId='i2', appName='Priv', sandboxType='PRIVATE'),
             dict(namespace='n', catalogItemId='gone', appName='Gone'), dict(namespace='n', catalogItemId='i1')]
@@ -69,7 +69,7 @@ def main(star):
         assert e.do('sign_in', 'epic', 'bueno') == {'ok': True}; print('sesión: correcto')
         r = e.do('update_libraries'); assert r['ok'], r
         games = e.epic()['games']; assert len(games) == 123, len(games); by = {g['key']: g for g in games}
-        assert not {'epic:Dlc', 'epic:Phone', 'epic:Pass', 'epic:Motor', 'epic:Priv', 'epic:Gone'} & set(by)
+        assert e.epic()['hidden'] == ['epic:Ost'] and not {'epic:Ost', 'epic:Dlc', 'epic:Phone', 'epic:Pass', 'epic:Motor', 'epic:Priv', 'epic:Gone'} & set(by)
         g = by['epic:Eel']; assert g['title'] == 'Zorro' and g['options'].endswith('apps/Eel?action=install') and g['images']['capsule'] == TALL + '?resize=1&w=600&h=800', g
         assert g['images']['hero'].startswith('https://cdn1.epicgames.com/a/wi%20de.jpg?') and 'logo' not in g['images'] and g['exe'].endswith('EpicGamesLauncher.exe"'); print('biblioteca: correcto', g)
         n = len(e.requests); e.epic(); assert len(e.requests) == n, 'mirar la lista no debe usar la red'

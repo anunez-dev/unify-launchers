@@ -28,4 +28,5 @@ if __name__ == '__main__':
     for method, params in (('plugin.status', dict(name=NAME)), ('plugin.logs', dict(name=NAME)), ('plugin.console', dict(name=NAME)), ('runtime.exceptions', dict(plugin=NAME)), ('plugin.ffi', dict(name=NAME)), ('plugin.config.get_all', dict(name=NAME))):
         try: r = Channel().ask(method, **params)
         except Exception as e: r = repr(e)
+        if method == 'plugin.ffi': r = [{k: c.get(k) for k in ('method', 'duration_ms')} for c in r.get('calls', [])][-40:]  # sin argumentos: pueden llevar claves
         print('==', method); print(json.dumps(r, ensure_ascii=False)[:2600])

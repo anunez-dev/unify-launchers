@@ -1,5 +1,5 @@
 import { framed, plain } from './art';
-import type { Game, Steam } from './sync';
+import { decode, type Found, type Game, type Steam } from './sync';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 // The parts of Steam that Millennium does not describe.
@@ -43,6 +43,7 @@ export const steam: Steam = {
 			}
 		}
 		SteamClient.Apps.RemoveShortcut(appid);
+		await backend.remove_icon(String(appid));
 		await wait(50);
 	},
 
@@ -50,22 +51,45 @@ export const steam: Steam = {
 		SteamClient.Apps.SetShortcutLaunchOptions(appid, options);
 	},
 
-	async setArt(appid, { images }) {
-		const pieces: [string | undefined, number, 'jpg' | 'png', (url: string) => Promise<string>][] = [
-			[images.capsule, CAPSULE, 'jpg', (url) => framed(url, 600, 900)],
-			[images.hero, HEADER, 'jpg', (url) => framed(url, 920, 430, true)],
-			[images.hero, HERO, 'jpg', (url) => framed(url, 1920, 620, true)],
-			[images.logo, LOGO, 'png', plain],
+	hasArtKey: async () => (await backend.has_art_key()) === true,
+
+	async findArt(games) {
+		const list = games.map(({ key, title }) => ({ key, title }));
+		return decode<{ found?: Record<string, Found> }>(await backend.find_art(JSON.stringify(list)), {}).found ?? {};
+	},
+
+	async setArt(appid, { images }, better = {}) {
+		const own = (url?: string) => (url ? [url] : []);
+		const put = (asset: number, type: 'jpg' | 'png') => (data: string) => SteamClient.Apps.SetCustomArtworkForApp(appid, data, type, asset);
+		// The launcher's background already has the name of the game: a logo over it would repeat it.
+		const logos = better.hero ? (better.logo ?? []) : own(images.logo);
+		const pieces: [string, string[], (url: string) => Promise<string>, (data: string) => unknown][] = [
+			['capsule', [...(better.capsule ?? []), ...own(images.capsule)], (url) => framed(url, 600, 900), put(CAPSULE, 'jpg')],
+			['header', [...(better.header ?? []), ...own(images.hero)], (url) => framed(url, 920, 430, true), put(HEADER, 'jpg')],
+			['hero', [...(better.hero ?? []), ...own(images.hero)], (url) => framed(url, 1920, 620, true), put(HERO, 'jpg')],
+			['logo', logos, plain, put(LOGO, 'png')],
+			['icon', better.icon ?? [], plain, async (data) => {
+				const file = await backend.save_icon(String(appid), data);
+				if (file) SteamClient.Apps.SetShortcutIcon(appid, file);
+			}],
 		];
 		let complete = true;
-		for (const [url, asset, type, convert] of pieces) {
-			if (!url) continue;
-			try {
-				await SteamClient.Apps.SetCustomArtworkForApp(appid, await convert(url), type, asset);
-			} catch (error) {
-				console.warn('Bibliotecas: imagen no disponible', asset, error);
-				complete = false;
+		for (const [name, urls, convert, use] of pieces) {
+			let last: unknown;
+			let ready = !urls.length;
+			for (const url of urls) {
+				try {
+					await use(await convert(url));
+					ready = true;
+					break;
+				} catch (error) {
+					last = error;
+				}
 			}
+			if (ready) continue;
+			console.warn('Bibliotecas: imagen no disponible', name, last);
+			// Not every game has a logo or an icon.
+			if (name !== 'logo' && name !== 'icon') complete = false;
 		}
 		return complete;
 	},

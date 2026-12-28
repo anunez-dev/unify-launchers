@@ -20,6 +20,17 @@ export interface Library {
 	sign_in_url?: string;
 	code_url?: string;
 	games?: Game[];
+	/** Keys of what the launcher sells but is not a game. */
+	hidden?: string[];
+}
+
+/** For each picture, where to look for it, the best place first. */
+export type Pictures = Partial<Record<'capsule' | 'header' | 'hero' | 'logo' | 'icon', string[]>>;
+
+/** Better pictures than the launcher's. Level 2 is final, 1 could improve with a SteamGridDB key, and 0 has to be tried again. */
+export interface Found {
+	level: number;
+	images?: Pictures;
 }
 
 /** A shortcut that this plugin created. Without appid, the user deleted it from Steam. */
@@ -27,7 +38,8 @@ export interface Entry {
 	appid: number | null;
 	options: string;
 	title: string;
-	art?: boolean;
+	/** Level of its pictures. Older versions saved true. */
+	art?: number | boolean;
 }
 
 export type State = Record<string, Entry>;
@@ -37,7 +49,11 @@ export interface Steam {
 	add(game: Game): Promise<number>;
 	remove(appid: number): Promise<void>;
 	setOptions(appid: number, options: string): Promise<void>;
-	setArt(appid: number, game: Game): Promise<boolean>;
+	hasArtKey(): Promise<boolean>;
+	/** Pictures for those games, by key. */
+	findArt(games: Game[]): Promise<Record<string, Found>>;
+	/** False if any of them could not be put. */
+	setArt(appid: number, game: Game, images?: Pictures): Promise<boolean>;
 	/** Puts the games in the collection with that name, without touching what it already has. */
 	collect(name: string, appids: number[]): Promise<void>;
 }
@@ -46,6 +62,8 @@ export interface Result {
 	added: number;
 	updated: number;
 	deleted: number;
+	/** Things that are not games, added by an older version. */
+	removed: number;
 	problems: string[];
 }
 
@@ -55,7 +73,7 @@ export function decode<T>(value: unknown, empty: T): T {
 	return (value ?? empty) as T;
 }
 
-const ART_AT_ONCE = 4;
+const ART_AT_ONCE = 6;
 
 type Save = (state: State) => Promise<void>;
 
@@ -66,14 +84,25 @@ export function libraryIsReady(state: State, steam: Steam): boolean {
 }
 
 export async function sync(libraries: Library[], state: State, steam: Steam, save: Save, options: { add: boolean; onProgress?: (text: string) => void }): Promise<Result> {
-	const result: Result = { added: 0, updated: 0, deleted: 0, problems: [] };
+	const result: Result = { added: 0, updated: 0, deleted: 0, removed: 0, problems: [] };
 	if (!libraryIsReady(state, steam)) {
 		result.problems.push('Steam aún no ha cargado los juegos añadidos. Inténtalo de nuevo en un momento.');
 		return result;
 	}
 	const withoutArt: [Entry, Game][] = [];
+	const enough = options.add && (await steam.hasArtKey()) ? 2 : 1;
 	for (const library of libraries) {
 		if (library.problem) result.problems.push(library.problem);
+		for (const key of options.add ? (library.hidden ?? []) : []) {
+			const entry = state[key];
+			if (!entry) continue;
+			if (entry.appid && steam.exists(entry.appid)) {
+				await steam.remove(entry.appid);
+				result.removed++;
+			}
+			delete state[key];
+			await save(state);
+		}
 		const games = library.games ?? [];
 		const fresh: number[] = [];
 		for (const [index, game] of games.entries()) {
@@ -107,7 +136,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 				await save(state);
 				result.updated++;
 			}
-			if (!entry.art && options.add) withoutArt.push([entry, game]);
+			if (options.add && !(typeof entry.art === 'number' && entry.art >= enough)) withoutArt.push([entry, game]);
 		}
 		if (fresh.length) {
 			await steam.collect(library.name, fresh).catch((error) => {
@@ -118,18 +147,25 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 
 	// Pictures at the end and several at once: with hundreds of games they take minutes.
 	let done = 0;
-	let saving = Promise.resolve();
 	const total = withoutArt.length;
-	const paint = async () => {
-		for (let next = withoutArt.shift(); next; next = withoutArt.shift()) {
-			const [entry, game] = next;
-			entry.art = await steam.setArt(entry.appid!, game).catch(() => false);
-			options.onProgress?.(`Imágenes: ${++done} de ${total}`);
-			// One save after another, so that an older list never overwrites a newer one.
-			if (entry.art) await (saving = saving.then(() => save(state)));
-		}
-	};
-	await Promise.all(Array.from({ length: ART_AT_ONCE }, paint));
+	const batches: [Entry, Game][][] = [];
+	while (withoutArt.length) batches.push(withoutArt.splice(0, ART_AT_ONCE));
+	const look = (batch?: [Entry, Game][]): Promise<Record<string, Found>> => (batch ? steam.findArt(batch.map(([, game]) => game)).catch(() => ({})) : Promise.resolve({}));
+	let next = look(batches[0]);
+	for (const [index, batch] of batches.entries()) {
+		const found = await next;
+		// Looks for the following ones while these are being painted.
+		next = look(batches[index + 1]);
+		await Promise.all(
+			batch.map(async ([entry, game]) => {
+				const { level = 0, images } = found[game.key] ?? {};
+				const good = await steam.setArt(entry.appid!, game, images).catch(() => false);
+				if (good && level) entry.art = level;
+				options.onProgress?.(`Imágenes: ${++done} de ${total}`);
+			}),
+		);
+		await save(state);
+	}
 	return result;
 }
 

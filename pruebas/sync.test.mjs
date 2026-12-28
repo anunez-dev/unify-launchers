@@ -13,7 +13,9 @@ function fakeSteam() {
 		async add(g) { if (s.addFails === g.key) throw new Error('fallo'); apps.set(++s.next, { title: g.title, options: g.options, art: 0 }); return s.next; },
 		async remove(id) { apps.delete(id); },
 		async setOptions(id, options) { apps.get(id).options = options; },
-		async setArt(id) { apps.get(id).art++; return !s.artFails; },
+		async setArt(id, g, images) { apps.get(id).art++; apps.get(id).images = images; return !s.artFails; },
+		key: false, level: 2, asked: [], hasArtKey: async () => s.key,
+		async findArt(games) { s.asked.push(games.length); if (s.findFails) throw new Error('red'); return Object.fromEntries(games.map((g) => [g.key, { level: s.level, images: { hero: [`${g.key}.jpg`] } }])); },
 		async collect(name, ids) { (s.collections[name] ??= []).push(...ids); } };
 	s.save = async (state) => { s.saved = structuredClone(state); };
 	s.sync = (games, state, add = true, more) => sync(library(games, more), state, s, s.save, { add });
@@ -85,5 +87,24 @@ test('las imágenes van después de los accesos, varias a la vez, y todas quedan
 	const s = fakeSteam(), state = {}, games = Array.from({ length: 20 }, (_, i) => game(i)); let now = 0, most = 0, appsAtFirst = 0;
 	s.setArt = async () => { appsAtFirst ||= s.apps.size; most = Math.max(most, ++now); await new Promise((r) => setTimeout(r, 2)); now--; return true; };
 	const save = s.save; s.save = async (st) => { const copy = structuredClone(st); await new Promise((r) => setTimeout(r, Math.random() * 3)); await save(copy); };
-	await s.sync(games, state); assert.equal(most, 4); assert.equal(appsAtFirst, 21); assert.ok(Object.values(s.saved).every((e) => e.art));
+	await s.sync(games, state); assert.equal(most, 6); assert.deepEqual(s.asked, [6, 6, 6, 2]); assert.equal(appsAtFirst, 21); assert.ok(Object.values(s.saved).every((e) => e.art));
+});
+test('lo que no es un juego se quita, y solo eso', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2), game(3)], state);
+	const r = await s.sync([game(1), game(3)], state, true, { hidden: ['ubisoft:2', 'ubisoft:9'] });
+	assert.equal(r.removed, 1); assert.deepEqual([...s.apps.keys()], [1, 101, 103]); assert.equal('ubisoft:2' in s.saved, false);
+	await s.sync([game(1)], state, false, { hidden: ['ubisoft:3'] }); assert.equal(s.apps.has(103), true);
+});
+test('las imágenes de una versión anterior se renuevan una sola vez', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1)], state); state['ubisoft:1'].art = true;
+	await s.sync([game(1)], state); await s.sync([game(1)], state); assert.equal(s.apps.get(101).art, 2); assert.deepEqual(s.apps.get(101).images, { hero: ['ubisoft:1.jpg'] }); assert.equal(s.saved['ubisoft:1'].art, 2);
+});
+test('al poner la clave solo se repiten las que podían mejorar', async () => {
+	const s = fakeSteam(), state = {}; await s.sync([game(1)], state); s.level = 1; await s.sync([game(1), game(2)], state); await s.sync([game(1), game(2)], state);
+	assert.equal(s.apps.get(102).art, 1); s.key = true; s.level = 2; await s.sync([game(1), game(2)], state); await s.sync([game(1), game(2)], state);
+	assert.deepEqual([s.apps.get(101).art, s.apps.get(102).art], [1, 2]);
+});
+test('sin red quedan las del launcher y se reintenta', async () => {
+	const s = fakeSteam(), state = {}; s.findFails = true; await s.sync([game(1)], state); assert.equal(s.apps.get(101).art, 1); assert.equal(s.apps.get(101).images, undefined); assert.ok(!state['ubisoft:1'].art);
+	s.findFails = false; await s.sync([game(1)], state); assert.equal(state['ubisoft:1'].art, 2);
 });
