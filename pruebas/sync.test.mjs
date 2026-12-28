@@ -13,7 +13,7 @@ function fakeSteam() {
 		exists: (id) => apps.has(id),
 		async add(g) { if (s.addFails === g.key) throw new Error('fallo'); apps.set(++s.next, { title: g.title, options: g.options, art: 0 }); return s.next; },
 		async remove(id) { apps.delete(id); },
-		async setTarget(id, g) { apps.get(id).options = g.options; },
+		async setTarget(id, g) { apps.get(id).options = g.options; apps.get(id).exe = g.exe; },
 		async setArt(id, g, images) { apps.get(id).art++; apps.get(id).images = images; return !s.artFails; },
 		key: false, level: 2, asked: [], hasArtKey: async () => s.key,
 		async findArt(games) { s.asked.push(games.length); if (s.findFails) throw new Error('red'); return Object.fromEntries(games.map((g) => [g.key, { level: s.level, images: { hero: [`${g.key}.jpg`] } }])); },
@@ -151,4 +151,11 @@ test('repetidos: sin la lista de Steam no se toca nada', async () => {
 test('las colecciones generales se completan tras añadir, y solo Actualizar las crea', async () => {
 	const s = fakeSteam(), state = {}; await s.sync([game(1), game(2)], state); await s.sync([game(1), game(2)], state, false); assert.deepEqual(s.gathered, [[true, 3], [false, 3]]);
 	s.gatherFails = true; const r = await s.sync([game(1), game(2), game(3)], state); assert.match(r.problems[0], /nube/); assert.equal(r.added, 1); assert.equal(state['ubisoft:3'].art, 2);
+});
+test('si el juego cambia de carpeta, el acceso también', async () => {
+	const s = fakeSteam(), state = {}, there = { ...game(1, true), exe: '"D:\\u.exe"' }; await s.sync([game(1, true), game(2)], state);
+	const r = await s.sync([there, game(2)], state, false); assert.equal(r.updated, 1); assert.equal(s.apps.get(101).exe, there.exe); assert.equal(s.saved['ubisoft:1'].exe, there.exe); assert.equal((await s.sync([there, game(2)], state, false)).updated, 0);
+	// The lists saved by older versions do not have the program: it is noted down, and nothing else is touched.
+	delete state['ubisoft:1'].exe; const before = s.apps.get(101); before.exe = 'intacto'; s.saved = null; assert.equal((await s.sync([there, game(2)], state, false)).updated, 0); assert.equal(before.exe, 'intacto'); assert.equal(s.saved['ubisoft:1'].exe, there.exe);
+	s.saved = null; await s.sync([there, game(2)], state, false); assert.equal(s.saved, null);
 });

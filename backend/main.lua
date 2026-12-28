@@ -5,7 +5,7 @@ local art = require("art")
 local reader = require("reader")
 local titles = require("titles")
 
-local STORES = { require("ubisoft"), require("epic"), require("battlenet"), require("ea") }
+local STORES = { require("ubisoft"), require("epic"), require("battlenet"), require("ea"), require("rockstar") }
 
 -- Apart, so that the ones already added can be taken away.
 local function split(games)
@@ -175,7 +175,7 @@ function save_state(state)
 end
 
 local function on_load()
-    logger:info("Bibliotecas 0.8.1")
+    logger:info("Bibliotecas 0.9.0")
     millennium.ready()
 end
 

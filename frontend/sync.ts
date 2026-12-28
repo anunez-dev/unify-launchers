@@ -44,6 +44,8 @@ export interface Found {
 export interface Entry {
 	appid: number | null;
 	options: string;
+	/** Its program. Older versions did not save it. */
+	exe?: string;
 	title: string;
 	/** Level of its pictures. Older versions saved true. */
 	art?: number | boolean;
@@ -109,6 +111,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 	const withoutArt: [Entry, Game][] = [];
 	// Who has each game. Steam goes first, then the launchers with their own games, and the general shops at the end.
 	// If Steam's list cannot be read this fails, and nothing is touched.
+	let unsaved = false;
 	const owner = new Map<string, string>(options.add ? (await steam.owned()).map((same) => [same, STEAM]) : []);
 	const ordered = [...libraries].sort((a, b) => Number(a.general ?? false) - Number(b.general ?? false));
 	/** While a launcher cannot be read, what it has is not known, so its games stay as they were. */
@@ -159,7 +162,7 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 					result.problems.push(`${game.title}: ${error instanceof Error ? error.message : error}`);
 					continue;
 				}
-				entry = state[game.key] = { appid, options: game.options, title: game.title };
+				entry = state[game.key] = { appid, options: game.options, exe: game.exe, title: game.title };
 				fresh.push(appid);
 				result.added++;
 				// One by one, and a failure ends everything: there must not be shortcuts that nobody remembers.
@@ -167,9 +170,15 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			}
 			if (!entry.appid) continue;
 			owner.set(game.same, library.id);
-			if (entry.options !== game.options) {
+			if (entry.exe === undefined) {
+				entry.exe = game.exe;
+				unsaved = true;
+			}
+			// The same game can be in another folder now.
+			if (entry.options !== game.options || entry.exe !== game.exe) {
 				await steam.setTarget(entry.appid, game);
 				entry.options = game.options;
+				entry.exe = game.exe;
 				await save(state);
 				result.updated++;
 			}
@@ -181,6 +190,8 @@ export async function sync(libraries: Library[], state: State, steam: Steam, sav
 			});
 		}
 	}
+
+	if (unsaved) await save(state);
 
 	await steam.gather(options.add).catch((error) => {
 		result.problems.push(`Colecciones: ${error instanceof Error ? error.message : error}`);
